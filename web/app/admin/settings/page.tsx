@@ -1,0 +1,105 @@
+"use client";
+
+import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Card, PageHeader, smallBtn } from "@/components/admin/ui";
+import { adminStatusKey, useAdminStatus } from "@/components/admin/unlock-gate";
+import OtpInput from "@/components/ui/otp-input";
+import { api } from "@/lib/api-client";
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <p className="mb-2 text-sm font-medium">{label}</p>
+      {children}
+    </div>
+  );
+}
+
+export default function AdminSettings() {
+  const queryClient = useQueryClient();
+  const { data } = useAdminStatus();
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+
+  const change = useMutation({
+    mutationFn: () => api("/api/admin/passcode", { current, next }, "PATCH"),
+    onSuccess: () => {
+      toast.success("Passcode updated. Other admin sessions were signed out.");
+      setCurrent("");
+      setNext("");
+      setConfirm("");
+      queryClient.invalidateQueries({ queryKey: adminStatusKey });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const lock = useMutation({
+    mutationFn: () => api("/api/admin/unlock", undefined, "DELETE"),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: adminStatusKey }),
+  });
+
+  const mismatch = confirm.length === 5 && confirm !== next;
+  const valid = current.length === 5 && next.length === 5 && next === confirm && next !== current;
+
+  return (
+    <div className="max-w-xl">
+      <PageHeader
+        title="Settings"
+        subtitle="Admin security. Even signed-in admins must enter this 5-digit passcode to open the dashboard."
+      />
+
+      {data?.usingDefault && (
+        <div className="mb-6 rounded-2xl bg-amber-500/10 px-5 py-4 text-sm text-amber-700">
+          You&apos;re still using the default passcode (<b>12345</b>). Change it below before going live.
+        </div>
+      )}
+
+      <Card>
+        <p className="text-lg font-bold">Change admin passcode</p>
+        <form
+          className="mt-5 space-y-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (valid && !change.isPending) change.mutate();
+          }}
+        >
+          <Field label="Current passcode">
+            <OtpInput value={current} onChange={setCurrent} mask label="Current passcode digit" disabled={change.isPending} />
+          </Field>
+          <Field label="New passcode">
+            <OtpInput value={next} onChange={setNext} mask label="New passcode digit" disabled={change.isPending} />
+          </Field>
+          <Field label="Confirm new passcode">
+            <OtpInput value={confirm} onChange={setConfirm} mask invalid={mismatch} label="Confirm passcode digit" disabled={change.isPending} />
+          </Field>
+          {mismatch && <p className="px-1 text-xs text-red-500">The passcodes don&apos;t match.</p>}
+          {next.length === 5 && next === current && <p className="px-1 text-xs text-red-500">The new passcode must be different.</p>}
+          <button
+            type="submit"
+            disabled={!valid || change.isPending}
+            className="rounded-full bg-ink px-6 py-3 text-sm font-semibold text-ink-foreground disabled:opacity-50"
+          >
+            {change.isPending ? "Saving…" : "Update passcode"}
+          </button>
+        </form>
+        <p className="mt-4 text-xs text-muted">
+          Stored as a salted hash, never in plain text. Changing it signs out other admin sessions. After 5 wrong
+          attempts an admin is locked out for 15 minutes.
+        </p>
+      </Card>
+
+      <Card className="mt-5">
+        <p className="text-lg font-bold">Lock the dashboard</p>
+        <p className="mt-1 text-sm text-muted">
+          Unlocked sessions last 8 hours. Lock now if you&apos;re stepping away from a shared device.
+        </p>
+        <button type="button" disabled={lock.isPending} onClick={() => lock.mutate()} className={`${smallBtn} mt-4`}>
+          Lock now
+        </button>
+      </Card>
+    </div>
+  );
+}

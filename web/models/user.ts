@@ -1,0 +1,17 @@
+import mongoose, { type InferSchemaType, type Model } from "mongoose";
+
+const userSchema = new mongoose.Schema(
+  {
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    phone: { type: String, trim: true }, // E.164, e.g. +2348012345678
+    balance: { type: Number, default: 0, min: 0 }, // wallet balance in kobo (integer)
+    role: { type: String, enum: ["user", "admin"], default: "user" },
+    suspended: { type: Boolean, default: false },
+  },
+  { timestamps: true },
+);
+
+export type UserDoc = InferSchemaType<typeof userSchema>;
+
+export const User: Model<UserDoc> =
+  (mongoose.models.User as Model<UserDoc>) || mongoose.model<UserDoc>("User", userSchema);
