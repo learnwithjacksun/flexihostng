@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import { Logo } from "./logo";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -238,9 +238,8 @@ export default function Header() {
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
       <div className="mx-auto flex h-[70px] max-w-[1240px] items-center justify-between px-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-4 sm:gap-10">
-          <Link href="/" className="flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight sm:text-xl">
-            <Image src="/logo.png" alt="" width={28} height={28} className="size-7" priority />
-            Flexihost
+          <Link href="/" aria-label="FlexiHost" className="flex shrink-0 items-center">
+            <Logo height={16} priority />
           </Link>
           <nav className="hidden items-center gap-6 sm:flex">
             <CommunityMenu />

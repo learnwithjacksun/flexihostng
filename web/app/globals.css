@@ -8,8 +8,8 @@
   --border: #ebebeb;
   --ink: #1a1a1a;
   --ink-foreground: #ffffff;
-  --brand: #6bd400;
-  --brand-foreground: #0f1a00;
+  --brand: #6e00b3;
+  --brand-foreground: #ffffff;
 }
 
 :root[data-theme="dark"] {
@@ -20,7 +20,11 @@
   --border: #262626;
   --ink: #f2f2f2;
   --ink-foreground: #111111;
+  --brand: #a35cf0;
+  --brand-foreground: #ffffff;
 }
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 @theme inline {
   --color-background: var(--background);

@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import Image from "next/image";
+import { Logo } from "../logo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -84,8 +84,8 @@ function Shell({ children }: { children: React.ReactNode }) {
             <HugeiconsIcon icon={Menu02Icon} size={20} />
           </button>
           <Link href="/admin" className="flex items-center gap-2 text-lg font-bold tracking-tight">
-            <Image src="/logo.png" alt="" width={26} height={26} className="size-[26px]" />
-            Flexihost <span className="rounded-md bg-brand/20 px-1.5 py-0.5 text-[11px] font-semibold">Admin</span>
+            <Logo height={20} />
+            <span className="rounded-md bg-brand/20 px-1.5 py-0.5 text-[11px] font-semibold">Admin</span>
           </Link>
         </div>
         <div className="flex items-center gap-3">
