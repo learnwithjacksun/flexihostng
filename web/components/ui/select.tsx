@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowDown01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 
-export type SelectOption = { value: string; label: string; hint?: string };
+export type SelectOption = { value: string; label: string; hint?: string; icon?: React.ReactNode };
 
 /**
  * Custom select with a chevron-down icon (replaces native <select>).
@@ -118,8 +118,9 @@ export default function Select({
         onClick={() => (open ? setOpen(false) : show())}
         className={`flex w-full items-center justify-between gap-2 rounded-full border border-border bg-surface text-left outline-none transition hover:border-muted focus-visible:border-brand disabled:cursor-not-allowed disabled:opacity-50 ${pad}`}
       >
-        <span className={`truncate ${selected && selected.value !== "" ? "" : "text-muted"}`}>
-          {selected ? selected.label : placeholder}
+        <span className={`flex min-w-0 items-center gap-2.5 ${selected && selected.value !== "" ? "" : "text-muted"}`}>
+          {selected?.icon && selected.value !== "" && <span className="shrink-0">{selected.icon}</span>}
+          <span className="truncate">{selected ? selected.label : placeholder}</span>
         </span>
         <HugeiconsIcon
           icon={ArrowDown01Icon}
@@ -159,9 +160,12 @@ export default function Select({
                   i === active ? "bg-surface" : ""
                 } ${o.value === value ? "font-semibold" : ""}`}
               >
-                <span className="min-w-0 truncate">
-                  {o.label}
-                  {o.hint && <span className="ml-2 text-xs font-normal text-muted">{o.hint}</span>}
+                <span className="flex min-w-0 items-center gap-2.5">
+                  {o.icon && <span className="shrink-0">{o.icon}</span>}
+                  <span className="min-w-0 truncate">
+                    {o.label}
+                    {o.hint && <span className="ml-2 text-xs font-normal text-muted">{o.hint}</span>}
+                  </span>
                 </span>
                 {o.value === value && <HugeiconsIcon icon={Tick02Icon} size={14} className="shrink-0" />}
               </li>
