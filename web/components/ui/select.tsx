@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowDown01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 
-export type SelectOption = { value: string; label: string; hint?: string; icon?: React.ReactNode };
+export type SelectOption = { value: string; label: string; hint?: string; icon?: React.ReactNode; description?: string };
 
 /**
  * Custom select with a chevron-down icon (replaces native <select>).
@@ -105,7 +105,7 @@ export default function Select({
   const pad = size === "sm" ? "px-3.5 py-1.5 text-xs" : size === "lg" ? "px-5 py-3 text-[15px]" : "px-4 py-2 text-sm";
 
   return (
-    <div ref={root} className={`relative ${className}`} onKeyDown={onKeyDown}>
+    <div ref={root} className={`relative min-w-0 ${className}`} onKeyDown={onKeyDown}>
       <button
         ref={button}
         type="button"
@@ -162,9 +162,12 @@ export default function Select({
               >
                 <span className="flex min-w-0 items-center gap-2.5">
                   {o.icon && <span className="shrink-0">{o.icon}</span>}
-                  <span className="min-w-0 truncate">
-                    {o.label}
-                    {o.hint && <span className="ml-2 text-xs font-normal text-muted">{o.hint}</span>}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">
+                      {o.label}
+                      {o.hint && <span className="ml-2 text-xs font-normal text-muted">{o.hint}</span>}
+                    </span>
+                    {o.description && <span className="block truncate text-xs font-normal text-muted">{o.description}</span>}
                   </span>
                 </span>
                 {o.value === value && <HugeiconsIcon icon={Tick02Icon} size={14} className="shrink-0" />}

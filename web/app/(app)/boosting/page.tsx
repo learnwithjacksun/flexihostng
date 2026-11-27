@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import Select from "@/components/ui/select";
-import { BrandGlyph, BrandTile } from "@/components/ui/brand-icon";
-import { Chip, ChipRow, EmptyState, SearchInput, Skeleton, fieldCls } from "@/components/ui/filters";
+import { BrandGlyph } from "@/components/ui/brand-icon";
+import { Chip, ChipRow, SearchInput, Skeleton, fieldCls } from "@/components/ui/filters";
 import { api, usePurchase } from "@/lib/api-client";
 import { detectBrand, type Brand } from "@/lib/brands";
 import { formatNaira } from "@/lib/money";
@@ -31,8 +31,6 @@ const SORTS = [
   { value: "min", label: "Lowest minimum" },
 ];
 
-const PAGE_SIZE = 40;
-
 export default function BoostingPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -45,7 +43,6 @@ export default function BoostingPage() {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("default");
   const [maxPrice, setMaxPrice] = useState("");
-  const [shown, setShown] = useState(PAGE_SIZE);
   const [serviceId, setServiceId] = useState("");
   const [link, setLink] = useState("");
   const [quantity, setQuantity] = useState<number | "">("");
@@ -64,8 +61,9 @@ export default function BoostingPage() {
     return { rows, brands: [...brands.entries()].sort((a, b) => b[1].count - a[1].count) };
   }, [data]);
 
+  const brandOf = (key: string) => brands.find(([k]) => k === key)?.[1].brand;
   const service = rows.find((r) => r.id === serviceId);
-  const serviceBrand = service ? brands.find(([k]) => k === service.platform)?.[1].brand : undefined;
+  const serviceBrand = service ? brandOf(service.platform) : undefined;
 
   const typeCounts = useMemo(() => {
     const m = new Map<string, number>();
@@ -89,6 +87,18 @@ export default function BoostingPage() {
     return out;
   }, [rows, platform, type, search, sort, maxPrice]);
 
+  // Keep the selected service in the options even if a filter would hide it.
+  const options = useMemo(() => {
+    const list = service && !filtered.some((r) => r.id === service.id) ? [service as Row, ...filtered] : filtered;
+    return list.map((r) => ({
+      value: r.id,
+      label: r.name,
+      description: `${r.category} · ${r.min.toLocaleString()}–${r.max.toLocaleString()} · ${formatNaira(r.per1000)}/1k`,
+      icon: <BrandGlyph brand={brandOf(r.platform)} size={20} />,
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtered, service, brands]);
+
   const qty = typeof quantity === "number" ? quantity : 0;
   const price = service ? Math.ceil((service.per1000 * qty) / 1000) : 0;
   const qtyOk = !!service && qty >= service.min && qty <= service.max;
@@ -101,16 +111,12 @@ export default function BoostingPage() {
     setSearch("");
     setMaxPrice("");
     setSort("default");
-    setShown(PAGE_SIZE);
   }
-  const tweak = <T,>(set: (v: T) => void) => (v: T) => {
-    set(v);
-    setShown(PAGE_SIZE);
-  };
 
-  function choose(r: Row) {
-    setServiceId(r.id);
-    setQuantity((q) => (q === "" || q < r.min || q > r.max ? r.min : q));
+  function choose(id: string) {
+    setServiceId(id);
+    const r = rows.find((x) => x.id === id);
+    if (r) setQuantity((q) => (q === "" || q < r.min || q > r.max ? r.min : q));
   }
 
   const buy = useMutation({
@@ -126,12 +132,12 @@ export default function BoostingPage() {
   const presets = service ? [service.min, service.min * 5, service.min * 10, service.min * 50].filter((p) => p <= service.max) : [];
 
   return (
-    <div>
+    <div className="min-w-0">
       <h1 className="text-3xl font-bold tracking-tight">Social media boosting</h1>
       <p className="mt-2 text-muted">Followers, likes, views and more, delivered to your link.</p>
 
       {isPending && (
-        <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_380px]">
+        <div className="mt-8 grid gap-6 lg:grid-cols-2">
           <Skeleton className="h-96" />
           <Skeleton className="h-96" />
         </div>
@@ -143,122 +149,75 @@ export default function BoostingPage() {
       )}
 
       {rows.length > 0 && (
-        <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_380px]">
-          <section className="min-w-0 space-y-4">
-            <div className="space-y-4 rounded-3xl border border-border p-4 sm:p-5">
-              <ChipRow>
-                <Chip active={platform === ""} onClick={() => tweak(setPlatform)("")} count={rows.length}>
-                  All
+        <div className="mt-8 grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
+          <section className="min-w-0 space-y-4 rounded-3xl border border-border p-4 sm:p-5">
+            <ChipRow>
+              <Chip active={platform === ""} onClick={() => setPlatform("")} count={rows.length}>
+                All
+              </Chip>
+              {brands.map(([key, b]) => (
+                <Chip key={key} active={platform === key} onClick={() => setPlatform(key)} count={b.count}>
+                  <BrandGlyph brand={b.brand} size={14} />
+                  {b.label}
                 </Chip>
-                {brands.map(([key, b]) => (
-                  <Chip key={key} active={platform === key} onClick={() => tweak(setPlatform)(key)} count={b.count}>
-                    <BrandGlyph brand={b.brand} size={14} />
-                    {b.label}
-                  </Chip>
-                ))}
-              </ChipRow>
+              ))}
+            </ChipRow>
 
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <SearchInput value={search} onChange={tweak(setSearch)} placeholder="Search services (e.g. followers, HQ)" className="sm:flex-1" />
-                <Select size="md" className="sm:w-52" aria-label="Sort" options={SORTS} value={sort} onChange={tweak(setSort)} />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
-                <Chip active={type === ""} onClick={() => tweak(setType)("")}>
-                  Any type
+            <ChipRow>
+              <Chip active={type === ""} onClick={() => setType("")}>
+                Any type
+              </Chip>
+              {typeCounts.map(([t, n]) => (
+                <Chip key={t} active={type === t} onClick={() => setType(type === t ? "" : t)} count={n}>
+                  {t}
                 </Chip>
-                {typeCounts.map(([t, n]) => (
-                  <Chip key={t} active={type === t} onClick={() => tweak(setType)(type === t ? "" : t)} count={n}>
-                    {t}
-                  </Chip>
-                ))}
-                <div className="ml-auto flex items-center gap-2 text-[13px] text-muted">
-                  Max ₦/1k
-                  <input
-                    value={maxPrice}
-                    onChange={(e) => tweak(setMaxPrice)(e.target.value.replace(/\D/g, ""))}
-                    inputMode="numeric"
-                    placeholder="Any"
-                    aria-label="Maximum price per 1000"
-                    className={`${fieldCls} !w-24 !py-1.5`}
-                  />
-                </div>
-              </div>
+              ))}
+            </ChipRow>
+
+            <SearchInput value={search} onChange={setSearch} placeholder="Search services (e.g. followers, HQ)" />
+
+            <div className="grid grid-cols-2 gap-3">
+              <Select size="md" aria-label="Sort" options={SORTS} value={sort} onChange={setSort} />
+              <input
+                value={maxPrice}
+                onChange={(e) => setMaxPrice(e.target.value.replace(/\D/g, ""))}
+                inputMode="numeric"
+                placeholder="Max ₦ per 1k"
+                aria-label="Maximum price per 1000"
+                className={fieldCls}
+              />
             </div>
 
-            <div className="flex items-center justify-between px-1 text-[13px] text-muted">
-              <span>
-                {filtered.length} service{filtered.length === 1 ? "" : "s"}
-              </span>
-              {dirty && (
-                <button type="button" onClick={reset} className="font-medium text-brand hover:underline">
-                  Clear all
-                </button>
-              )}
-            </div>
-
-            {filtered.length === 0 ? (
-              <EmptyState title="No services match your filters" onReset={dirty ? reset : undefined} />
-            ) : (
-              <ul className="space-y-2.5" role="listbox" aria-label="Services">
-                {filtered.slice(0, shown).map((r) => {
-                  const b = brands.find(([k]) => k === r.platform)?.[1].brand;
-                  const on = r.id === serviceId;
-                  return (
-                    <li key={r.id}>
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={on}
-                        onClick={() => choose(r)}
-                        className={`flex w-full items-center gap-3.5 rounded-2xl border p-3.5 text-left transition ${
-                          on ? "border-brand bg-brand/5" : "border-border bg-surface hover:border-muted"
-                        }`}
-                      >
-                        <BrandTile brand={b} size={38} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">{r.name}</span>
-                          <span className="mt-0.5 block truncate text-xs text-muted">
-                            {r.category} · {r.min.toLocaleString()}–{r.max.toLocaleString()}
-                          </span>
-                        </span>
-                        <span className="shrink-0 text-right">
-                          <span className="block text-sm font-bold">{formatNaira(r.per1000)}</span>
-                          <span className="block text-[11px] text-muted">per 1,000</span>
-                        </span>
+            <div className="border-t border-border pt-4">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium">Service</label>
+                <span className="text-xs text-muted">
+                  {filtered.length} available
+                  {dirty && (
+                    <>
+                      {" · "}
+                      <button type="button" onClick={reset} className="font-medium text-brand hover:underline">
+                        Clear filters
                       </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            {filtered.length > shown && (
-              <button
-                type="button"
-                onClick={() => setShown((s) => s + PAGE_SIZE)}
-                className="mx-auto block rounded-full border border-border px-5 py-2 text-sm font-medium hover:border-muted"
-              >
-                Show more ({filtered.length - shown})
-              </button>
-            )}
+                    </>
+                  )}
+                </span>
+              </div>
+              <div className="mt-2">
+                <Select
+                  searchable
+                  size="lg"
+                  options={options}
+                  value={serviceId}
+                  onChange={choose}
+                  placeholder={filtered.length ? "Choose a service" : "No services match your filters"}
+                  disabled={options.length === 0}
+                />
+              </div>
+            </div>
           </section>
 
-          <aside className="space-y-4 rounded-3xl border border-border bg-surface p-5 lg:sticky lg:top-24">
-            <h2 className="text-sm font-semibold">Your order</h2>
-            {service ? (
-              <div className="flex items-center gap-3 rounded-2xl bg-background p-3">
-                <BrandTile brand={serviceBrand} size={36} />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{service.name}</p>
-                  <p className="text-xs text-muted">
-                    {formatNaira(service.per1000)} per 1,000 · {service.min.toLocaleString()}–{service.max.toLocaleString()}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <p className="rounded-2xl border border-dashed border-border p-4 text-sm text-muted">Pick a service from the list.</p>
-            )}
-
+          <aside className="min-w-0 space-y-4 rounded-3xl border border-border bg-surface p-4 sm:p-5 lg:sticky lg:top-24">
             <div>
               <label htmlFor="link" className="text-sm font-medium">
                 Link
@@ -300,9 +259,10 @@ export default function BoostingPage() {
               )}
             </div>
 
-            <div className="flex items-center justify-between rounded-2xl bg-background px-5 py-4">
+            <div className="rounded-2xl bg-background px-5 py-4">
               <span className="text-sm text-muted">Total</span>
-              <span className="text-xl font-bold">{formatNaira(price)}</span>
+              <p className="mt-0.5 text-2xl font-bold">{formatNaira(price)}</p>
+              <p className="mt-0.5 text-xs text-muted">{service ? `${formatNaira(service.per1000)} per 1,000` : "— per 1,000"}</p>
             </div>
 
             <button
