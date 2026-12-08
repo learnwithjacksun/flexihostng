@@ -1,5 +1,7 @@
+import { headers } from "next/headers";
 import { isUnlocked } from "@/lib/admin-pass";
 import { getSession } from "@/lib/auth";
+import { botTelegramId } from "@/lib/bot-auth";
 import { connectDB } from "@/lib/mongodb";
 import { User } from "@/models/user";
 
@@ -9,12 +11,13 @@ export const adminEmails = () =>
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
 
-/** The signed-in user's DB document, or null. */
+/** The signed-in user's DB document (web cookie, or the Telegram bot acting for a linked user), or null. */
 export async function getCurrentUser() {
   const session = await getSession();
-  if (!session) return null;
+  const telegramId = session ? null : botTelegramId(await headers());
+  if (!session && !telegramId) return null;
   await connectDB();
-  const user = await User.findById(session.uid);
+  const user = session ? await User.findById(session.uid) : await User.findOne({ telegramId });
   // Suspended users are treated as signed out everywhere.
   return user && !user.suspended ? user : null;
 }
@@ -28,7 +31,8 @@ export async function requireUser() {
 /** Admin role only (no passcode). Used by the unlock endpoints themselves. */
 export async function requireAdminRole() {
   const user = await requireUser();
-  if (user.role !== "admin") throw Response.json({ error: "Forbidden" }, { status: 403 });
+  // Admin needs a browser session: the bot key can never reach admin routes.
+  if (user.role !== "admin" || !(await getSession())) throw Response.json({ error: "Forbidden" }, { status: 403 });
   return user;
 }
 

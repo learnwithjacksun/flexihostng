@@ -1,4 +1,4 @@
-import * as Flags from "country-flag-icons/react/3x2";
+import { countries } from "country-flag-icons";
 
 const norm = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/&/g, "and").replace(/\bthe\b/g, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -29,7 +29,7 @@ function build() {
   try {
     dn = new Intl.DisplayNames(["en"], { type: "region" });
   } catch {}
-  for (const code of Object.keys(Flags)) {
+  for (const code of countries) {
     if (!/^[A-Z]{2}$/.test(code)) continue;
     const n = dn?.of(code);
     if (n && n !== code) m.set(norm(n), code);

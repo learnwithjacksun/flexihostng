@@ -21,6 +21,7 @@ const orderSchema = new mongoose.Schema(
     secretEnc: { type: String },
     refunded: { type: Boolean, default: false },
     error: { type: String },
+    botNotifiedAt: { type: Date }, // the Telegram bot has told the user the outcome
   },
   { timestamps: true },
 );

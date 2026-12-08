@@ -7,6 +7,7 @@ const userSchema = new mongoose.Schema(
     balance: { type: Number, default: 0, min: 0 }, // wallet balance in kobo (integer)
     role: { type: String, enum: ["user", "admin"], default: "user" },
     suspended: { type: Boolean, default: false },
+    telegramId: { type: String, unique: true, sparse: true }, // set when linked via the bot; unset (never null) to unlink
   },
   { timestamps: true },
 );

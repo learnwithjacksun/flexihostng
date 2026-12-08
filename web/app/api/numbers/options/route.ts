@@ -1,4 +1,5 @@
 import { jsonError } from "@/lib/api";
+import { isoFor } from "@/lib/countries";
 import { activeProvider, numbersClient } from "@/lib/providers/registry";
 import { ProviderError } from "@/lib/providers/types";
 
@@ -10,7 +11,7 @@ export async function GET() {
   try {
     const client = numbersClient(await activeProvider("numbers"));
     const [services, countries] = await Promise.all([client.services(), client.countries()]);
-    const data = { services, countries };
+    const data = { services, countries: countries.map((c) => ({ ...c, iso: isoFor(c.name) ?? null })) };
     cache = { at: Date.now(), data };
     return Response.json(data);
   } catch (err) {
