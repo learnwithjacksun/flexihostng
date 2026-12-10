@@ -1,4 +1,5 @@
 import { decrypt } from "@/lib/crypto";
+import { numberExpiresAt } from "@/lib/numbers";
 import type { OrderDoc } from "@/models/order";
 
 type O = OrderDoc & { _id: unknown };
@@ -14,6 +15,8 @@ export function orderView(o: O, opts: { withSecret?: boolean } = {}) {
     }
   }
   const meta = (o.meta ?? {}) as Record<string, unknown>;
+  const createdAt = (o as unknown as { createdAt: Date }).createdAt;
+  const expiresAt = numberExpiresAt({ kind: o.kind, meta: o.meta, createdAt });
   return {
     id: String(o._id),
     kind: o.kind,
@@ -28,6 +31,8 @@ export function orderView(o: O, opts: { withSecret?: boolean } = {}) {
     link: meta.link ?? null,
     providerStatus: meta.providerStatus ?? null,
     accounts,
-    createdAt: (o as unknown as { createdAt: Date }).createdAt,
+    createdAt,
+    /** Number orders only: when the rental stops accepting codes (ISO string). */
+    expiresAt: expiresAt ? expiresAt.toISOString() : null,
   };
 }

@@ -8,6 +8,16 @@ export const orders = new Composer();
 const ICON: Record<string, string> = { processing: "⏳", active: "🔄", completed: "✅", failed: "❌", refunded: "↩️", review: "🔍" };
 const KIND = { smm: "🚀", numbers: "📱", accounts: "🛒" };
 
+/** Relative time only, so the bot server's timezone never shows up. Refreshed on every "Check code" tap. */
+function expiryLine(expiresAt: string | null) {
+  if (!expiresAt) return false;
+  const ms = new Date(expiresAt).getTime() - Date.now();
+  if (!Number.isFinite(ms)) return false;
+  if (ms <= 0) return "⏳ This number has expired. If no code came in, your refund is on its way.";
+  const min = Math.ceil(ms / 60_000);
+  return `⏳ Expires in ${min <= 1 ? "less than a minute" : `about ${min} min`}. Tap Check code to refresh.`;
+}
+
 export async function showOrder(ctx: Context, id: string, note = "") {
   const { order: o } = await api<{ order: Order }>(`/api/orders/${id}`, { user: ctx.from!.id });
   const lines = [
@@ -19,6 +29,7 @@ export async function showOrder(ctx: Context, id: string, note = "") {
     o.code
       ? `Code: <code>${esc(o.code)}</code>`
       : o.kind === "numbers" && o.status === "active" && "Waiting for the SMS… I'll message you when it arrives.",
+    !o.code && o.kind === "numbers" && o.status === "active" && expiryLine(o.expiresAt),
     o.link && `Link: ${esc(o.link)}`,
     o.kind === "smm" && `Quantity: ${o.quantity.toLocaleString()}`,
     o.providerStatus && `Progress: ${esc(o.providerStatus)}`,

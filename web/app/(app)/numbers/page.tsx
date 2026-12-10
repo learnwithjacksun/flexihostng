@@ -1,69 +1,50 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Select from "@/components/ui/select";
 import Flag from "@/components/ui/flag";
-import { BrandGlyph, BrandTile } from "@/components/ui/brand-icon";
-import { Chip, ChipRow, Skeleton } from "@/components/ui/filters";
+import { BrandTile } from "@/components/ui/brand-icon";
+import { Skeleton } from "@/components/ui/filters";
 import { api, usePurchase } from "@/lib/api-client";
-import { POPULAR_SERVICES, detectBrand } from "@/lib/brands";
-import { isoFor } from "@/lib/countries";
 import { formatNaira } from "@/lib/money";
-
-type Options = { services: { code: string; name: string }[]; countries: { id: string; name: string }[] };
-
-const POPULAR_COUNTRIES = ["US", "GB", "NG", "IN", "CA", "DE", "FR", "ZA", "GH", "KE", "BR", "ID"];
+import { useNumberOptions } from "@/lib/use-number-options";
 
 export default function NumbersPage() {
+  // useSearchParams needs a Suspense boundary so the rest of the route can still prerender.
+  return (
+    <Suspense fallback={<NumbersSkeleton />}>
+      <NumbersForm />
+    </Suspense>
+  );
+}
+
+function NumbersSkeleton() {
+  return (
+    <div className="max-w-2xl">
+      <div className="h-9 w-56 animate-pulse rounded-full bg-surface" />
+      <div className="mt-8 space-y-4">
+        <Skeleton className="h-14" />
+        <Skeleton className="h-14" />
+        <Skeleton className="h-28" />
+      </div>
+    </div>
+  );
+}
+
+function NumbersForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { guard, onError } = usePurchase();
+  const params = useSearchParams();
 
-  const { data, isPending, error } = useQuery({
-    queryKey: ["numbers-options"],
-    queryFn: () => api<Options>("/api/numbers/options"),
-    staleTime: 5 * 60_000,
-  });
+  const { data, isPending, error, services, countries, serviceOptions, countryOptions } = useNumberOptions();
 
-  const [service, setService] = useState("");
-  const [country, setCountry] = useState("");
+  // Deep links from the landing page price checker: /numbers?service=wa&country=187
+  const [service, setService] = useState(() => params.get("service") ?? "");
+  const [country, setCountry] = useState(() => params.get("country") ?? "");
 
-  // Services with brand logos; popular ones float to the top.
-  const services = useMemo(() => {
-    const list = (data?.services ?? []).map((s) => {
-      const brand = detectBrand(s.name);
-      const rank = brand ? POPULAR_SERVICES.indexOf(brand.key) : -1;
-      return { ...s, brand, rank: rank === -1 ? 99 : rank };
-    });
-    return list.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
-  }, [data]);
-
-  const countries = useMemo(() => {
-    const list = (data?.countries ?? []).map((c) => {
-      const iso = isoFor(c.name);
-      const rank = iso ? POPULAR_COUNTRIES.indexOf(iso) : -1;
-      return { ...c, iso, rank: rank === -1 ? 99 : rank };
-    });
-    return list.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
-  }, [data]);
-
-  const serviceOptions = useMemo(
-    () => services.map((s) => ({ value: s.code, label: s.name, icon: <BrandGlyph brand={s.brand} size={18} /> })),
-    [services],
-  );
-  const countryOptions = useMemo(
-    () =>
-      countries.map((c) => ({
-        value: c.id,
-        label: c.name,
-        icon: <Flag iso={c.iso} name={c.name} />,
-      })),
-    [countries],
-  );
-  const quickServices = services.filter((s) => s.brand && s.rank < 99).slice(0, 8);
-  const quickCountries = countries.filter((c) => c.rank < 99).slice(0, 8);
 
   const selService = services.find((s) => s.code === service);
   const selCountry = countries.find((c) => c.id === country);
@@ -124,16 +105,6 @@ export default function NumbersPage() {
             <div className="mt-2">
               <Select searchable size="lg" options={serviceOptions} value={service} onChange={setService} placeholder="Search a service (e.g. WhatsApp)" />
             </div>
-            <div className="mt-3">
-              <ChipRow>
-                {quickServices.map((s) => (
-                  <Chip key={s.code} active={service === s.code} onClick={() => setService(s.code)}>
-                    <BrandGlyph brand={s.brand} size={14} />
-                    {s.brand?.label ?? s.name}
-                  </Chip>
-                ))}
-              </ChipRow>
-            </div>
           </div>
 
           <div>
@@ -147,16 +118,6 @@ export default function NumbersPage() {
             </div>
             <div className="mt-2">
               <Select searchable size="lg" options={countryOptions} value={country} onChange={setCountry} placeholder="Search a country" />
-            </div>
-            <div className="mt-3">
-              <ChipRow>
-                {quickCountries.map((c) => (
-                  <Chip key={c.id} active={country === c.id} onClick={() => setCountry(c.id)}>
-                    <Flag iso={c.iso} name={c.name} width={18} />
-                    {c.name}
-                  </Chip>
-                ))}
-              </ChipRow>
             </div>
           </div>
 
@@ -200,7 +161,8 @@ export default function NumbersPage() {
             {buy.isPending ? "Getting your number…" : "Get number"}
           </button>
           <p className="px-2 text-xs text-muted">
-            You&apos;re only charged if a number is assigned. If no code arrives, cancel for a full refund.
+            You&apos;re only charged if a number is assigned. Each number is valid for 20 minutes: if no code arrives in
+            time, you&apos;re refunded automatically, or you can cancel earlier for a full refund.
           </p>
         </div>
       )}

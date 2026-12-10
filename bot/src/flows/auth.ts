@@ -19,7 +19,7 @@ async function help(ctx: Context) {
   kb.text("🚪 Sign out", "logout").row().text("🏠 Menu", "menu");
   await show(
     ctx,
-    "<b>Help</b>\n\n• /menu opens the main menu\n• /cancel stops the current step\n• Your account and wallet are shared with the website\n• For virtual numbers, cancel for a full refund if no code arrives",
+    "<b>Help</b>\n\n• /menu opens the main menu\n• /cancel stops the current step\n• Your account and wallet are shared with the website\n• Virtual numbers are valid for 20 minutes. If no code arrives in time you're refunded automatically, or cancel earlier for a full refund",
     kb,
   );
 }

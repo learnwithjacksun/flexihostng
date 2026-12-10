@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { site, siteUrl } from "@/lib/site";
+import { themeInitScript } from "@/lib/theme";
 import Providers from "./providers";
 
 const geistSans = Geist({
@@ -14,8 +16,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Flexihost",
-  description: "SMM boosting, virtual numbers and social media accounts for creators and social media managers.",
+  metadataBase: new URL(siteUrl()),
+  title: { default: site.name, template: `%s · ${site.name}` },
+  description: site.description,
+  applicationName: site.name,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -28,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem("theme");if(!t&&matchMedia("(prefers-color-scheme: dark)").matches)t="dark";if(t)document.documentElement.dataset.theme=t}catch(e){}`,
+            __html: themeInitScript,
           }}
         />
       </head>

@@ -17,38 +17,10 @@ import {
   WhatsappIcon,
 } from "@hugeicons/core-free-icons";
 import { useAuthStore } from "@/lib/auth-store";
+import { communityLinks as links, pageLinks } from "@/lib/site";
+import ExtLink from "./ui/ext-link";
 import { useMe } from "@/lib/use-me";
 import UserMenu from "./user-menu";
-
-// NEXT_PUBLIC_* vars must be referenced statically so Next can inline them.
-const links = {
-  telegram: process.env.NEXT_PUBLIC_TELEGRAM_CHANNEL_URL,
-  whatsapp: process.env.NEXT_PUBLIC_WHATSAPP_URL,
-  bot: process.env.NEXT_PUBLIC_TELEGRAM_BOT_URL,
-};
-
-function ExtLink({
-  href,
-  className,
-  children,
-}: {
-  href?: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  if (!href) {
-    return (
-      <span aria-disabled className={`${className} cursor-not-allowed opacity-50`}>
-        {children}
-      </span>
-    );
-  }
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
-      {children}
-    </a>
-  );
-}
 
 function CommunityMenu() {
   const [open, setOpen] = useState(false);
@@ -185,6 +157,17 @@ function MobileMenu() {
             className="absolute inset-x-4 top-full z-50 mt-2 max-h-[calc(100vh-90px)] overflow-y-auto rounded-2xl border border-border bg-background p-2 shadow-xl"
           >
             <p className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-muted">
+              Explore
+            </p>
+            <div className="grid grid-cols-2">
+              {pageLinks.map((l) => (
+                <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className="rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-surface">
+                  {l.label}
+                </Link>
+              ))}
+            </div>
+            <div className="my-1 border-t border-border" />
+            <p className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-muted">
               Services
             </p>
             {serviceLinks.map((l) => (
@@ -217,7 +200,8 @@ function MobileMenu() {
   );
 }
 
-export default function Header() {
+/** `themeToggle={false}` hides the light/dark button (the marketing pages are always light). */
+export default function Header({ themeToggle = true }: { themeToggle?: boolean }) {
   const [dark, setDark] = useState(false);
 
   useEffect(() => {
@@ -242,6 +226,13 @@ export default function Header() {
             <Logo height={16} priority />
           </Link>
           <nav className="hidden items-center gap-6 sm:flex">
+            {pageLinks
+              .filter((l) => l.label !== "How it works")
+              .map((l) => (
+                <Link key={l.href} href={l.href} className="hidden whitespace-nowrap text-sm font-medium hover:text-muted lg:block">
+                  {l.label}
+                </Link>
+              ))}
             <CommunityMenu />
             <ExtLink href={links.bot} className="whitespace-nowrap text-sm font-medium hover:text-muted">
               Bot
@@ -249,14 +240,16 @@ export default function Header() {
           </nav>
         </div>
         <div className="flex shrink-0 items-center gap-1 sm:gap-4">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label="Toggle theme"
-            className="flex size-9 items-center justify-center rounded-full hover:bg-surface"
-          >
-            <HugeiconsIcon icon={dark ? Sun03Icon : Moon02Icon} size={20} />
-          </button>
+          {themeToggle && (
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+              className="flex size-9 items-center justify-center rounded-full hover:bg-surface"
+            >
+              <HugeiconsIcon icon={dark ? Sun03Icon : Moon02Icon} size={20} />
+            </button>
+          )}
           <AuthButton />
           <MobileMenu />
         </div>

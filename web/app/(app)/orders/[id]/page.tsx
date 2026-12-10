@@ -4,11 +4,13 @@ import { Suspense, use } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import NumberCountdown from "@/components/number-countdown";
 import OrderStatus from "@/components/order-status";
 import CopyButton from "@/components/ui/copy-button";
 import RequireAuth from "@/components/require-auth";
 import { api } from "@/lib/api-client";
 import { formatNaira } from "@/lib/money";
+import { useCountdown } from "@/lib/use-countdown";
 import type { OrderView } from "../page";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -37,6 +39,15 @@ function OrderDetail({ id }: { id: string }) {
       queryClient.invalidateQueries({ queryKey: ["me"] });
     },
     onError: (e: Error) => toast.error(e.message),
+  });
+
+  // While a number waits for its code, count down to expiry. At zero, refetch right away:
+  // the server cancels the rental and refunds, and the wallet balance updates.
+  const waiting = data?.kind === "numbers" && data.status === "active" && !data.code;
+  const { expired } = useCountdown(waiting ? data.expiresAt : null, () => {
+    queryClient
+      .invalidateQueries({ queryKey: ["order", id] })
+      .then(() => queryClient.invalidateQueries({ queryKey: ["me"] }));
   });
 
   if (isPending) return <p className="text-muted">Loading…</p>;
@@ -69,7 +80,8 @@ function OrderDetail({ id }: { id: string }) {
           ) : (
             <p className="mt-1 text-sm text-muted">Waiting for the code… this updates automatically.</p>
           )}
-          {o.status === "active" && !o.code && (
+          {waiting && o.expiresAt && <NumberCountdown expiresAt={o.expiresAt} />}
+          {waiting && !expired && (
             <button
               type="button"
               disabled={cancel.isPending}
@@ -79,6 +91,22 @@ function OrderDetail({ id }: { id: string }) {
               {cancel.isPending ? "Cancelling…" : "Cancel and refund"}
             </button>
           )}
+        </div>
+      )}
+
+      {o.kind === "numbers" && o.status === "refunded" && !o.code && (
+        <div className="mt-6 rounded-3xl border border-border bg-surface p-6">
+          <p className="text-xs text-muted">Your number</p>
+          <p className="mt-1 text-lg font-semibold text-muted line-through">
+            {o.phone ? `+${o.phone.replace(/^\+/, "")}` : "-"}
+          </p>
+          <p className="mt-3 text-sm">
+            No code was received for this number before it expired or was cancelled, so{" "}
+            <span className="font-semibold">{formatNaira(o.price)}</span> was refunded to your wallet.
+          </p>
+          <Link href="/numbers" className="mt-4 inline-block rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-ink-foreground">
+            Get another number
+          </Link>
         </div>
       )}
 

@@ -72,4 +72,6 @@ export type Order = {
   providerStatus: string | null;
   accounts?: string[];
   createdAt: string;
+  /** Number orders only: when the rental stops accepting codes (ISO). */
+  expiresAt: string | null;
 };

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { jsonError, newReference } from "@/lib/api";
 import { handleAuthError, requireUser } from "@/lib/current-user";
 import { connectDB } from "@/lib/mongodb";
+import { NUMBER_TTL_MS } from "@/lib/numbers";
 import { activeProvider, numbersClient, withMarkupKobo } from "@/lib/providers/registry";
 import { ProviderError } from "@/lib/providers/types";
 import { InsufficientBalance, debitForOrder, refundOrder } from "@/lib/wallet";
@@ -58,7 +59,9 @@ export async function POST(request: Request) {
     try {
       const rental = await client.rent({ service, country, orderId: order.reference });
       order.externalId = rental.externalId;
-      order.meta = { ...(order.meta as object), phone: rental.phone };
+      // Counted from activation so the timer never promises more time than upstream gives.
+      const expiresAt = new Date(Date.now() + NUMBER_TTL_MS).toISOString();
+      order.meta = { ...(order.meta as object), phone: rental.phone, expiresAt };
       order.status = "active";
       await order.save();
       return Response.json({ orderId: String(order._id) });

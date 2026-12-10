@@ -117,6 +117,19 @@ export default function AccountsPage() {
     return out;
   }, [data, inStock, min, max, sort]);
 
+  // Mobile shows a dropdown instead of the category chips; "" means all categories.
+  const categoryOptions = useMemo(
+    () => [
+      { value: "", label: "All categories" },
+      ...(data?.categories ?? []).map((c) => ({ value: c.id, label: c.name, icon: <BrandGlyph brand={detectBrand(c.name)} size={18} /> })),
+    ],
+    [data?.categories],
+  );
+  function chooseCategory(id: string) {
+    setCategory(id);
+    setPage(1);
+  }
+
   const dirty = !!(search || category || inStock || min || max || sort !== "default");
   function reset() {
     setSearch("");
@@ -144,34 +157,49 @@ export default function AccountsPage() {
             placeholder="Search accounts (e.g. Instagram aged)"
             className="lg:flex-1"
           />
-          <Select size="md" className="lg:w-56" aria-label="Sort" options={SORTS} value={sort} onChange={setSort} />
+          {/* Phones: category + sort side by side. From sm up the wrapper disappears (display: contents). */}
+          <div className="grid grid-cols-2 gap-3 sm:contents">
+            <Select
+              searchable
+              size="md"
+              className="sm:hidden"
+              aria-label="Category"
+              options={categoryOptions}
+              value={category}
+              onChange={chooseCategory}
+              disabled={categoryOptions.length < 2}
+            />
+            <Select size="md" className="lg:w-56" aria-label="Sort" options={SORTS} value={sort} onChange={setSort} />
+          </div>
         </div>
 
         {data && data.categories.length > 0 && (
-          <ChipRow>
-            <Chip
-              active={category === ""}
-              onClick={() => {
-                setCategory("");
-                setPage(1);
-              }}
-            >
-              All
-            </Chip>
-            {data.categories.map((c) => (
+          <div className="hidden sm:block">
+            <ChipRow>
               <Chip
-                key={c.id}
-                active={category === c.id}
+                active={category === ""}
                 onClick={() => {
-                  setCategory(c.id);
+                  setCategory("");
                   setPage(1);
                 }}
               >
-                <BrandGlyph brand={detectBrand(c.name)} size={14} />
-                {c.name}
+                All
               </Chip>
-            ))}
-          </ChipRow>
+              {data.categories.map((c) => (
+                <Chip
+                  key={c.id}
+                  active={category === c.id}
+                  onClick={() => {
+                    setCategory(c.id);
+                    setPage(1);
+                  }}
+                >
+                  <BrandGlyph brand={detectBrand(c.name)} size={14} />
+                  {c.name}
+                </Chip>
+              ))}
+            </ChipRow>
+          </div>
         )}
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border pt-4">

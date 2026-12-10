@@ -68,6 +68,11 @@ export function detectBrand(text: string): Brand | undefined {
   return undefined;
 }
 
+/** Look up a brand by its key ("whatsapp", "instagram", "x"…). */
+export function brandByKey(key: string): Brand | undefined {
+  return BY_KEY.get(key);
+}
+
 /** Perceived luminance 0..1 of a hex colour. */
 export function luminance(hex: string) {
   const n = parseInt(hex.replace("#", ""), 16);

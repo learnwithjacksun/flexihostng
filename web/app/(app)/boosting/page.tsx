@@ -71,6 +71,24 @@ export default function BoostingPage() {
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [rows, platform]);
 
+  // Mobile replaces the two chip rows with dropdowns; "" is the "All" / "Any" choice.
+  const platformOptions = useMemo(
+    () => [
+      { value: "", label: "All platforms", hint: String(rows.length) },
+      ...brands.map(([key, b]) => ({ value: key, label: b.label, hint: String(b.count), icon: <BrandGlyph brand={b.brand} size={18} /> })),
+    ],
+    [rows.length, brands],
+  );
+  const typeOptions = useMemo(
+    () => {
+      const list = [{ value: "", label: "Any type" }, ...typeCounts.map(([t, n]) => ({ value: t, label: t, hint: String(n) }))];
+      // Keep the chosen type selectable after switching to a platform that has none of it.
+      if (type && !typeCounts.some(([t]) => t === type)) list.push({ value: type, label: type, hint: "0" });
+      return list;
+    },
+    [typeCounts, type],
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const cap = maxPrice ? Number(maxPrice) * 100 : Infinity;
@@ -151,28 +169,37 @@ export default function BoostingPage() {
       {rows.length > 0 && (
         <div className="mt-8 grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
           <section className="min-w-0 space-y-4 rounded-3xl border border-border p-4 sm:p-5">
-            <ChipRow>
-              <Chip active={platform === ""} onClick={() => setPlatform("")} count={rows.length}>
-                All
-              </Chip>
-              {brands.map(([key, b]) => (
-                <Chip key={key} active={platform === key} onClick={() => setPlatform(key)} count={b.count}>
-                  <BrandGlyph brand={b.brand} size={14} />
-                  {b.label}
-                </Chip>
-              ))}
-            </ChipRow>
+            {/* Phones: compact dropdowns */}
+            <div className="grid grid-cols-2 gap-3 sm:hidden">
+              <Select searchable aria-label="Platform" options={platformOptions} value={platform} onChange={setPlatform} />
+              <Select aria-label="Service type" options={typeOptions} value={type} onChange={setType} />
+            </div>
 
-            <ChipRow>
-              <Chip active={type === ""} onClick={() => setType("")}>
-                Any type
-              </Chip>
-              {typeCounts.map(([t, n]) => (
-                <Chip key={t} active={type === t} onClick={() => setType(type === t ? "" : t)} count={n}>
-                  {t}
+            {/* Tablet and desktop: chip rows */}
+            <div className="hidden space-y-4 sm:block">
+              <ChipRow>
+                <Chip active={platform === ""} onClick={() => setPlatform("")} count={rows.length}>
+                  All
                 </Chip>
-              ))}
-            </ChipRow>
+                {brands.map(([key, b]) => (
+                  <Chip key={key} active={platform === key} onClick={() => setPlatform(key)} count={b.count}>
+                    <BrandGlyph brand={b.brand} size={14} />
+                    {b.label}
+                  </Chip>
+                ))}
+              </ChipRow>
+
+              <ChipRow>
+                <Chip active={type === ""} onClick={() => setType("")}>
+                  Any type
+                </Chip>
+                {typeCounts.map(([t, n]) => (
+                  <Chip key={t} active={type === t} onClick={() => setType(type === t ? "" : t)} count={n}>
+                    {t}
+                  </Chip>
+                ))}
+              </ChipRow>
+            </div>
 
             <SearchInput value={search} onChange={setSearch} placeholder="Search services (e.g. followers, HQ)" />
 

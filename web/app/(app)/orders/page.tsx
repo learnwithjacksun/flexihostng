@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { CountdownBadge } from "@/components/number-countdown";
 import OrderStatus from "@/components/order-status";
 import RequireAuth from "@/components/require-auth";
 import { api } from "@/lib/api-client";
@@ -23,13 +24,19 @@ export type OrderView = {
   providerStatus: string | null;
   accounts?: string[];
   createdAt: string;
+  /** Number orders only: when the rental stops accepting codes. */
+  expiresAt: string | null;
 };
+
+const isWaitingNumber = (o: OrderView) => o.kind === "numbers" && o.status === "active" && !o.code && !!o.expiresAt;
 
 function OrderList() {
   const [page, setPage] = useState(1);
   const { data, isPending } = useQuery({
     queryKey: ["orders", page],
     queryFn: () => api<{ items: OrderView[]; totalPages: number }>(`/api/orders?page=${page}`),
+    // Keep codes and expiries fresh while a number on this page is still waiting.
+    refetchInterval: (q) => (q.state.data?.items.some(isWaitingNumber) ? 15_000 : false),
   });
 
   return (
@@ -57,6 +64,11 @@ function OrderList() {
               <div className="mt-1">
                 <OrderStatus status={o.status} />
               </div>
+              {isWaitingNumber(o) && (
+                <div className="mt-1">
+                  <CountdownBadge expiresAt={o.expiresAt!} />
+                </div>
+              )}
             </div>
           </Link>
         ))}

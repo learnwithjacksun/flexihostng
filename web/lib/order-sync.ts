@@ -1,3 +1,4 @@
+import { numberExpiresAt } from "@/lib/numbers";
 import { numbersClient, smmClient } from "@/lib/providers/registry";
 import { refundOrder } from "@/lib/wallet";
 import type { HydratedDocument } from "mongoose";
@@ -5,8 +6,6 @@ import { Order, type OrderDoc } from "@/models/order";
 import { Provider } from "@/models/provider";
 
 type OrderDocument = HydratedDocument<OrderDoc>;
-
-const NUMBER_TTL_MS = 25 * 60 * 1000; // one-time rentals expire in ~20 min upstream
 
 /** Refresh an in-flight order from its provider. Safe to call repeatedly. */
 export async function syncOrder(order: OrderDocument) {
@@ -36,18 +35,30 @@ export async function syncOrder(order: OrderDocument) {
       await order.save();
     } else if (order.kind === "numbers") {
       const client = numbersClient(provider);
-      const s = await client.status(order.externalId);
-      if (s.state === "ok") {
-        order.meta = { ...(order.meta as object), code: s.code };
+      const externalId = order.externalId;
+      const complete = async (code: string | undefined) => {
+        order.meta = { ...(order.meta as object), code };
         order.status = "completed";
         await order.save();
-        client.setStatus(order.externalId, 6).catch(() => {});
-      } else if (s.state === "cancel") {
-        await order.save();
+        client.setStatus(externalId, 6).catch(() => {});
+        return order;
+      };
+
+      const s = await client.status(externalId);
+      if (s.state === "ok") return await complete(s.code);
+      if (s.state === "cancel") {
         await refundOrder(order._id);
         return (await Order.findById(order._id)) ?? order;
-      } else if (Date.now() - new Date(order.createdAt).getTime() > NUMBER_TTL_MS) {
-        await client.setStatus(order.externalId, 8).catch(() => {});
+      }
+
+      const expiresAt = numberExpiresAt(order);
+      if (expiresAt && Date.now() >= expiresAt.getTime()) {
+        const cancelled = await client.setStatus(externalId, 8).catch(() => false);
+        if (!cancelled) {
+          // The provider refuses to cancel a rental that just received its code: don't lose it.
+          const again = await client.status(externalId).catch(() => null);
+          if (again?.state === "ok") return await complete(again.code);
+        }
         await refundOrder(order._id);
         return (await Order.findById(order._id)) ?? order;
       }
