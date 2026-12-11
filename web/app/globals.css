@@ -141,3 +141,71 @@ html {
     animation: none;
   }
 }
+
+/* ---- Code blocks (shiki, docs + landing) ---- */
+
+.shiki-wrap pre {
+  margin: 0;
+  padding: 0.9rem 0;
+  overflow-x: auto;
+  background: transparent !important;
+  font-size: 12.5px;
+  line-height: 1.75;
+  tab-size: 2;
+}
+
+.shiki-wrap pre:focus-visible {
+  outline: 2px solid #a35cf0;
+  outline-offset: -2px;
+}
+
+.shiki-wrap code {
+  display: block;
+  min-width: max-content;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+/* Full-width rows, so highlighted lines span the whole block */
+.shiki-wrap .line {
+  display: inline-block;
+  min-width: 100%;
+  padding: 0 1.25rem;
+}
+
+/* The "highlight effect": // [!code highlight] */
+.shiki-wrap .line.highlighted {
+  background: linear-gradient(90deg, rgb(163 92 240 / 0.24), rgb(163 92 240 / 0.08));
+  box-shadow: inset 3px 0 0 #b57bff;
+}
+
+/* Lines around highlighted ones fade a little, so the eye goes straight to what matters */
+.shiki-wrap pre.has-highlighted .line:not(.highlighted) {
+  opacity: 0.72;
+  transition: opacity 0.2s ease;
+}
+
+.shiki-wrap pre.has-highlighted:hover .line:not(.highlighted) {
+  opacity: 1;
+}
+
+/* // [!code ++] and // [!code --] */
+.shiki-wrap .line.diff.add {
+  background: rgb(16 185 129 / 0.14);
+  box-shadow: inset 3px 0 0 #34d399;
+}
+
+.shiki-wrap .line.diff.remove {
+  background: rgb(239 68 68 / 0.14);
+  box-shadow: inset 3px 0 0 #f87171;
+  opacity: 0.75;
+}
+
+/* Soft brand glow on hover */
+.code-surface {
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.code-surface:hover {
+  border-color: rgb(181 123 255 / 0.35);
+  box-shadow: 0 0 0 1px rgb(181 123 255 / 0.15), 0 18px 50px -20px rgb(110 0 179 / 0.55);
+}

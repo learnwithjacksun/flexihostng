@@ -1,5 +1,7 @@
-import mongoose from "mongoose";
+import mongoose, { type HydratedDocument } from "mongoose";
+import type { OrderDoc } from "@/models/order";
 import { connectDB } from "@/lib/mongodb";
+import { type RefundReason, emitOrderEvent } from "@/lib/webhooks";
 import { Transaction } from "@/models/transaction";
 import { User } from "@/models/user";
 
@@ -86,15 +88,25 @@ export async function debitForOrder(userId: mongoose.Types.ObjectId | string, ko
 
 /**
  * Refund an order once (idempotent via order.refunded). Pass partialKobo to refund
- * only part of it (the order stays completed).
+ * only part of it (the order stays completed). Emits order.refunded / order.partial webhooks.
  */
-export async function refundOrder(orderId: mongoose.Types.ObjectId | string, partialKobo?: number): Promise<boolean> {
+export async function refundOrder(
+  orderId: mongoose.Types.ObjectId | string,
+  partialKobo?: number,
+  opts: { reason?: RefundReason } = {},
+): Promise<boolean> {
   await connectDB();
   const { Order } = await import("@/models/order");
   const session = await mongoose.startSession();
   try {
-    let done = false;
+    // Assigned inside the transaction callback; the assertions stop TS narrowing them to their initial values.
+    let done = false as boolean;
+    let refunded = null as HydratedDocument<OrderDoc> | null;
+    let refundedKobo = 0;
     await session.withTransaction(async () => {
+      // Reset on every attempt: withTransaction may re-run this callback.
+      done = false;
+      refunded = null;
       const order = await Order.findOneAndUpdate(
         { _id: orderId, refunded: false },
         { refunded: true, ...(partialKobo === undefined ? { status: "refunded" } : {}) },
@@ -102,6 +114,8 @@ export async function refundOrder(orderId: mongoose.Types.ObjectId | string, par
       );
       if (!order) return;
       const amount = Math.min(partialKobo ?? order.price, order.price);
+      refunded = order;
+      refundedKobo = amount;
       if (amount > 0) {
         await User.updateOne({ _id: order.userId }, { $inc: { balance: amount } }, { session });
         await Transaction.create(
@@ -120,6 +134,13 @@ export async function refundOrder(orderId: mongoose.Types.ObjectId | string, par
       }
       done = true;
     });
+    // Only after the transaction committed: tell the user's webhook (never throws).
+    if (done && refunded) {
+      await emitOrderEvent(refunded, partialKobo === undefined ? "order.refunded" : "order.partial", {
+        refund_kobo: refundedKobo,
+        ...(opts.reason ? { reason: opts.reason } : {}),
+      });
+    }
     return done;
   } finally {
     await session.endSession();

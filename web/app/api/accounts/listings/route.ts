@@ -1,5 +1,6 @@
 import { jsonError } from "@/lib/api";
 import { accountsClient, activeProvider, withMarkupKobo } from "@/lib/providers/registry";
+import { OrderError } from "@/lib/orders/errors";
 import { ProviderError } from "@/lib/providers/types";
 
 /** Public catalog proxy: hides the provider key and adds our markup. */
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
       })),
     });
   } catch (err) {
-    if (err instanceof Response) return err;
+    if (err instanceof OrderError) return err.toResponse();
     console.error("[accounts/listings]", err);
     return jsonError(err instanceof ProviderError ? err.message : "Could not load accounts", 502);
   }

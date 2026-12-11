@@ -4,7 +4,7 @@
  *
  * Marketing pages (the landing page group) always render light: keep this list in sync with app/(marketing).
  */
-export const LIGHT_ONLY_PATHS = ["/", "/terms", "/privacy"];
+export const LIGHT_ONLY_PATHS = ["/", "/terms", "/privacy", "/docs"];
 
 /** Runs in <head> before first paint, so no page flashes the wrong theme. */
 export const themeInitScript = `try{var d=document.documentElement;if(${JSON.stringify(LIGHT_ONLY_PATHS)}.indexOf(location.pathname)>-1){d.dataset.theme="light"}else{var t=localStorage.getItem("theme");if(!t&&matchMedia("(prefers-color-scheme: dark)").matches)t="dark";if(t)d.dataset.theme=t}}catch(e){}`;

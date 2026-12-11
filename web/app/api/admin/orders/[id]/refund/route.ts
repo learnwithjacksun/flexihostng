@@ -10,7 +10,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const admin = await requireAdmin();
     await connectDB();
     const { id } = await params;
-    const done = await refundOrder(id).catch(() => false);
+    const done = await refundOrder(id, undefined, { reason: "admin" }).catch(() => false);
     if (!done) return jsonError("Already refunded or order not found");
     await logAudit(admin.email, "order.refund", id);
     return Response.json({ ok: true });

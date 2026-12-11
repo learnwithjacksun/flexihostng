@@ -1,5 +1,6 @@
 import { decrypt } from "@/lib/crypto";
 import { connectDB } from "@/lib/mongodb";
+import { OrderError } from "@/lib/orders/errors";
 import { Provider, type ProviderDoc } from "@/models/provider";
 import { smmV2 } from "./smm-v2";
 import { youngpgAccounts } from "./youngpg-accounts";
@@ -27,7 +28,7 @@ export const accountsClient = (p: ProviderLike): AccountsClient => youngpgAccoun
 export async function activeProvider(kind: "numbers" | "accounts") {
   await connectDB();
   const p = await Provider.findOne({ kind, active: true }).sort({ createdAt: 1 });
-  if (!p) throw new Response(JSON.stringify({ error: "This service is not available right now" }), { status: 503, headers: { "Content-Type": "application/json" } });
+  if (!p) throw new OrderError("service_unavailable", "This service is not available right now", 503);
   return p;
 }
 

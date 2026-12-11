@@ -3,6 +3,7 @@ import { isUnlocked } from "@/lib/admin-pass";
 import { getSession } from "@/lib/auth";
 import { botTelegramId } from "@/lib/bot-auth";
 import { connectDB } from "@/lib/mongodb";
+import { OrderError } from "@/lib/orders/errors";
 import { User } from "@/models/user";
 
 export const adminEmails = () =>
@@ -45,9 +46,17 @@ export async function requireAdmin() {
   return user;
 }
 
-/** Use in route handlers: turns a thrown Response (401/403) into the response. */
+/** Like requireUser, but only for a browser session (never the bot key). Used by the developer dashboard. */
+export async function requireSessionUser() {
+  const user = await requireUser();
+  if (!(await getSession())) throw Response.json({ error: "Please sign in" }, { status: 401 });
+  return user;
+}
+
+/** Use in route handlers: turns a thrown Response (401/403) or OrderError into the response. */
 export function handleAuthError(err: unknown) {
   if (err instanceof Response) return err;
+  if (err instanceof OrderError) return err.toResponse();
   console.error(err);
   return Response.json({ error: "Something went wrong" }, { status: 500 });
 }

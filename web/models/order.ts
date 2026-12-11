@@ -22,9 +22,18 @@ const orderSchema = new mongoose.Schema(
     refunded: { type: Boolean, default: false },
     error: { type: String },
     botNotifiedAt: { type: Date }, // the Telegram bot has told the user the outcome
+    /** Where the order was placed. */
+    source: { type: String, enum: ["web", "bot", "api"], default: "web" },
+    /** Caller's idempotency key (API `Idempotency-Key`): one order per user per key. */
+    clientRef: { type: String },
+    apiKeyId: { type: mongoose.Schema.Types.ObjectId, ref: "ApiKey" },
+    /** Last time the background scheduler polled the provider for this order. */
+    lastSyncedAt: { type: Date },
   },
   { timestamps: true },
 );
+orderSchema.index({ userId: 1, clientRef: 1 }, { unique: true, partialFilterExpression: { clientRef: { $type: "string" } } });
+orderSchema.index({ status: 1, kind: 1, lastSyncedAt: 1 });
 
 export type OrderDoc = InferSchemaType<typeof orderSchema>;
 

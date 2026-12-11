@@ -13,3 +13,35 @@ export async function getTopupLimits() {
   };
   return { min: get("minTopupNaira", DEFAULT_MIN_TOPUP), max: get("maxTopupNaira", DEFAULT_MAX_TOPUP) };
 }
+
+// ---- Developer API ----
+
+export const DEFAULT_API_RATE_LIMIT = 120; // requests per minute per key
+
+export type ApiSettings = { enabled: boolean; rateLimitPerMin: number };
+
+// Read on every API request, so keep it in memory briefly (per server instance).
+let apiCache: { at: number; value: ApiSettings } | null = null;
+
+export async function getApiSettings(): Promise<ApiSettings> {
+  if (apiCache && Date.now() - apiCache.at < 30_000) return apiCache.value;
+  await connectDB();
+  const rows = await Setting.find({ key: { $in: ["apiEnabled", "apiRateLimitPerMin"] } }).lean();
+  const enabledRow = rows.find((r) => r.key === "apiEnabled");
+  const limit = Number(rows.find((r) => r.key === "apiRateLimitPerMin")?.value);
+  const value = {
+    enabled: enabledRow ? enabledRow.value !== false : true,
+    rateLimitPerMin: Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : DEFAULT_API_RATE_LIMIT,
+  };
+  apiCache = { at: Date.now(), value };
+  return value;
+}
+
+export async function setApiSettings(value: ApiSettings) {
+  await connectDB();
+  await Promise.all([
+    Setting.updateOne({ key: "apiEnabled" }, { $set: { value: value.enabled } }, { upsert: true }),
+    Setting.updateOne({ key: "apiRateLimitPerMin" }, { $set: { value: value.rateLimitPerMin } }, { upsert: true }),
+  ]);
+  apiCache = null;
+}

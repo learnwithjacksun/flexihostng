@@ -8,6 +8,7 @@ const userSchema = new mongoose.Schema(
     role: { type: String, enum: ["user", "admin"], default: "user" },
     suspended: { type: Boolean, default: false },
     telegramId: { type: String, unique: true, sparse: true }, // set when linked via the bot; unset (never null) to unlink
+    apiEnabled: { type: Boolean, default: true }, // admin switch for this user's developer API access
   },
   { timestamps: true },
 );

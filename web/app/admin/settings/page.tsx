@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Card, PageHeader, smallBtn } from "@/components/admin/ui";
+import { Card, PageHeader, inputCls, smallBtn } from "@/components/admin/ui";
+import { Toggle } from "@/components/ui/filters";
 import { adminStatusKey, useAdminStatus } from "@/components/admin/unlock-gate";
 import OtpInput from "@/components/ui/otp-input";
 import { api } from "@/lib/api-client";
@@ -14,6 +15,49 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <p className="mb-2 text-sm font-medium">{label}</p>
       {children}
     </div>
+  );
+}
+
+type ApiSettings = { enabled: boolean; rateLimitPerMin: number };
+
+/** Developer API: switch it off for everyone, and set how many requests each key may make per minute. */
+function ApiSettingsCard() {
+  const queryClient = useQueryClient();
+  const { data } = useQuery({ queryKey: ["admin-api-settings"], queryFn: () => api<ApiSettings>("/api/admin/settings/api") });
+  return data ? <ApiSettingsForm key={`${data.enabled}-${data.rateLimitPerMin}`} initial={data} onSaved={() => queryClient.invalidateQueries({ queryKey: ["admin-api-settings"] })} /> : null;
+}
+
+function ApiSettingsForm({ initial, onSaved }: { initial: ApiSettings; onSaved: () => void }) {
+  const [enabled, setEnabled] = useState(initial.enabled);
+  const [limit, setLimit] = useState(String(initial.rateLimitPerMin));
+  const save = useMutation({
+    mutationFn: () => api("/api/admin/settings/api", { enabled, rateLimitPerMin: Number(limit) }, "PATCH"),
+    onSuccess: () => {
+      toast.success("API settings saved");
+      onSaved();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const n = Number(limit);
+  const valid = Number.isInteger(n) && n >= 10 && n <= 10_000;
+  return (
+    <Card className="mt-5">
+      <p className="text-lg font-bold">Developer API</p>
+      <p className="mt-1 text-sm text-muted">
+        Users create API keys on their Developers page. Turning the API off makes every key answer &quot;temporarily unavailable&quot; until you turn it back on.
+      </p>
+      <div className="mt-5 space-y-4">
+        <Toggle on={enabled} onChange={setEnabled} label={enabled ? "API is on" : "API is off for everyone"} />
+        <div>
+          <label htmlFor="api-rate" className="mb-2 block text-sm font-medium">Requests per minute, per key</label>
+          <input id="api-rate" inputMode="numeric" value={limit} onChange={(e) => setLimit(e.target.value.replace(/\D/g, ""))} className={`${inputCls} max-w-40`} />
+          {!valid && <p className="mt-1 px-1 text-xs text-red-500">Between 10 and 10,000.</p>}
+        </div>
+        <button type="button" disabled={!valid || save.isPending} onClick={() => save.mutate()} className="rounded-full bg-ink px-6 py-3 text-sm font-semibold text-ink-foreground disabled:opacity-50">
+          {save.isPending ? "Saving…" : "Save API settings"}
+        </button>
+      </div>
+    </Card>
   );
 }
 
@@ -100,6 +144,8 @@ export default function AdminSettings() {
           Lock now
         </button>
       </Card>
+
+      <ApiSettingsCard />
     </div>
   );
 }

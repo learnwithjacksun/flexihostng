@@ -17,6 +17,12 @@ const serviceLinks = [
   { href: "/wallet", label: "Fund wallet" },
 ];
 
+const developerLinks = [
+  { href: "/docs", label: "API documentation" },
+  { href: "/developers", label: "API keys & webhooks" },
+  { href: "/docs#webhooks", label: "Webhooks" },
+];
+
 const legalLinks = [
   { href: "/terms", label: "Terms of Service" },
   { href: "/privacy", label: "Privacy Policy" },
@@ -52,7 +58,7 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
           <nav aria-label="Services">
             <p className={heading}>Services</p>
             <ul className="mt-4 space-y-3">
@@ -69,6 +75,18 @@ export default function Footer() {
             <p className={heading}>Company</p>
             <ul className="mt-4 space-y-3">
               {pageLinks.map((l) => (
+                <li key={l.href}>
+                  <Link href={l.href} className={linkCls}>
+                    {l.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <nav aria-label="Developers">
+            <p className={heading}>Developers</p>
+            <ul className="mt-4 space-y-3">
+              {developerLinks.map((l) => (
                 <li key={l.href}>
                   <Link href={l.href} className={linkCls}>
                     {l.label}

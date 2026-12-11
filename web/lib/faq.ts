@@ -33,6 +33,10 @@ export const faqs: { q: string; a: string }[] = [
     a: "Yes. Our Telegram bot uses the same account and wallet as the website, so you can buy numbers, boost and check orders from the chat. SMS codes are sent to you there as soon as they arrive.",
   },
   {
+    q: "Do you have an API for developers and resellers?",
+    a: "Yes. Create an API key on your Developers page to buy numbers, boosts and accounts from your own app or website, with the same wallet and prices. You can also add a webhook to get notified when orders change. See the API documentation for details.",
+  },
+  {
     q: "How do I contact support?",
     a: "Send us a message with the contact form on this page, or reach us on WhatsApp or Telegram. If it's about an order, include the order reference so we can help faster.",
   },

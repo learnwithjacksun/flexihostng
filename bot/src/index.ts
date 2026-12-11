@@ -4,6 +4,7 @@ import { bot, handleError } from "./bot.js";
 import { config } from "./config.js";
 import { startNotifier } from "./notifier.js";
 import { startServer } from "./server.js";
+import { startTicker } from "./ticker.js";
 import { drain, enqueue, firstSighting } from "./session.js";
 
 function dispatch(update: Update) {
@@ -27,6 +28,7 @@ await bot.api.setMyCommands([
   { command: "help", description: "Help and sign out" },
 ]);
 startNotifier(bot.api);
+startTicker();
 
 if (config.publicUrl) {
   const server = startServer(dispatch);

@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
+  ApiIcon,
   ArrowDown01Icon,
   Invoice01Icon,
   Logout01Icon,
@@ -113,6 +114,10 @@ export default function UserMenu({ me }: { me: Me }) {
               <Link href="/settings" onClick={() => setOpen(false)} className={item}>
                 <HugeiconsIcon icon={Settings01Icon} size={18} />
                 Settings
+              </Link>
+              <Link href="/developers" onClick={() => setOpen(false)} className={item}>
+                <HugeiconsIcon icon={ApiIcon} size={18} />
+                Developers &amp; API
               </Link>
               {me.role === "admin" && (
                 <Link href="/admin" onClick={() => setOpen(false)} className={item}>

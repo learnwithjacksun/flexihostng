@@ -3,6 +3,7 @@ import Audience from "@/components/landing/audience";
 import BotPromo from "@/components/landing/bot-promo";
 import Contact from "@/components/landing/contact";
 import CtaBand from "@/components/landing/cta-band";
+import DeveloperApi from "@/components/landing/developer-api";
 import FaqSection from "@/components/landing/faq-section";
 import Features from "@/components/landing/features";
 import Hero from "@/components/landing/hero";
@@ -36,6 +37,7 @@ export default function Home() {
       <Features />
       <Audience />
       <BotPromo />
+      <DeveloperApi />
       <Testimonials />
       <FaqSection />
       <Contact />

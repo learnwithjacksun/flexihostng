@@ -13,6 +13,7 @@ const labels: Record<string, string> = {
   wallet: "Fund wallet",
   transactions: "Transactions",
   settings: "Settings",
+  developers: "Developers",
   admin: "Admin",
   users: "Users",
   "payment-providers": "Payment providers",

@@ -34,6 +34,7 @@ export async function GET(request: Request) {
         id: String(o._id),
         reference: o.reference,
         kind: o.kind,
+        source: o.source ?? "web",
         title: o.title,
         price: o.price,
         status: o.status,

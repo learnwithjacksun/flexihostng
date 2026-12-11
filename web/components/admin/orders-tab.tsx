@@ -14,6 +14,7 @@ type O = {
   id: string;
   reference: string;
   kind: string;
+  source?: string;
   title: string;
   price: number;
   status: string;
@@ -68,7 +69,19 @@ export default function OrdersTable({ userId }: { userId?: string }) {
       ),
     },
     ...(userId ? [] : [{ key: "user", header: "User", hideOnMobile: true, cell: (o: O) => <span className="block max-w-48 truncate">{o.user}</span> }]),
-    { key: "kind", header: "Service", hideOnMobile: true, cell: (o) => <Badge tone="blue">{kindLabel[o.kind] ?? o.kind}</Badge> },
+    {
+      key: "kind",
+      header: "Service",
+      hideOnMobile: true,
+      cell: (o) => (
+        <span className="inline-flex flex-wrap items-center gap-1">
+          <Badge tone="blue">{kindLabel[o.kind] ?? o.kind}</Badge>
+          {/* Where it was placed: website orders get no badge; bot and API orders are labelled */}
+          {o.source === "api" && <Badge tone="brand">API</Badge>}
+          {o.source === "bot" && <Badge tone="gray">Bot</Badge>}
+        </span>
+      ),
+    },
     { key: "price", header: "Amount", align: "right", cell: (o) => <b>{formatNaira(o.price)}</b> },
     { key: "status", header: "Status", cell: (o) => <OrderStatus status={o.status} /> },
     { key: "date", header: "Date", hideOnMobile: true, cell: (o) => <span className="text-muted">{when(o.createdAt)}</span> },

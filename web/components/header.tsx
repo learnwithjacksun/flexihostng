@@ -165,6 +165,9 @@ function MobileMenu() {
                   {l.label}
                 </Link>
               ))}
+              <Link href="/docs" onClick={() => setOpen(false)} className="rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-surface">
+                API docs
+              </Link>
             </div>
             <div className="my-1 border-t border-border" />
             <p className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-muted">
@@ -233,6 +236,9 @@ export default function Header({ themeToggle = true }: { themeToggle?: boolean }
                   {l.label}
                 </Link>
               ))}
+            <Link href="/docs" className="hidden whitespace-nowrap text-sm font-medium hover:text-muted lg:block">
+              API
+            </Link>
             <CommunityMenu />
             <ExtLink href={links.bot} className="whitespace-nowrap text-sm font-medium hover:text-muted">
               Bot

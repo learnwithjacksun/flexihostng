@@ -18,6 +18,11 @@ import { txColumns, txFilters, type TxResp } from "@/components/admin/tx-columns
 type Detail = {
   user: { id: string; email: string; phone: string | null; balance: number; role: string; suspended: boolean; createdAt: string };
   stats: { totalTopups: number; topupCount: number; totalSpent: number; orderCount: number };
+  api: {
+    enabled: boolean;
+    activeKeys: number;
+    webhook: { url: string; enabled: boolean; disabledReason: string | null; lastSuccessAt: string | null } | null;
+  };
 };
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
@@ -149,6 +154,66 @@ function BalancePanel({ user, onDone }: { user: Detail["user"]; onDone: () => vo
   );
 }
 
+/** Developer API access: per-user switch, key count with "revoke all", and the webhook status. */
+function ApiPanel({ user, api: info, onDone }: { user: Detail["user"]; api: Detail["api"]; onDone: () => void }) {
+  const toggle = useMutation({
+    mutationFn: () => api(`/api/admin/users/${user.id}`, { apiEnabled: !info.enabled }, "PATCH"),
+    onSuccess: () => {
+      toast.success(info.enabled ? "API access turned off" : "API access turned on");
+      onDone();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const revokeAll = useMutation({
+    mutationFn: () => api<{ revoked: number }>(`/api/admin/users/${user.id}/api-keys`, undefined, "DELETE"),
+    onSuccess: (d) => {
+      toast.success(`${d.revoked} key${d.revoked === 1 ? "" : "s"} revoked`);
+      onDone();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <Card>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-lg font-bold">Developer API</p>
+        {info.enabled ? <Badge tone="green">Allowed</Badge> : <Badge tone="red">Blocked</Badge>}
+      </div>
+      <p className="mt-1 text-sm text-muted">
+        {info.activeKeys} active key{info.activeKeys === 1 ? "" : "s"}
+        {info.webhook ? " · webhook set up" : " · no webhook"}
+      </p>
+      {info.webhook && (
+        <div className="mt-3 rounded-2xl bg-surface p-3 text-xs">
+          <p className="break-all font-mono">{info.webhook.url}</p>
+          <p className="mt-1 text-muted">
+            {info.webhook.enabled ? "Sending" : "Paused"} · last delivered {info.webhook.lastSuccessAt ? when(info.webhook.lastSuccessAt) : "never"}
+          </p>
+          {info.webhook.disabledReason && <p className="mt-1 text-amber-600">{info.webhook.disabledReason}</p>}
+        </div>
+      )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={toggle.isPending}
+          onClick={() => confirm(`${info.enabled ? "Block" : "Allow"} API access for ${user.email}?`) && toggle.mutate()}
+          className={`${smallBtn} ${info.enabled ? "text-red-500" : ""}`}
+        >
+          {info.enabled ? "Block API access" : "Allow API access"}
+        </button>
+        <button
+          type="button"
+          disabled={revokeAll.isPending || info.activeKeys === 0}
+          onClick={() => confirm(`Revoke all ${info.activeKeys} API keys of ${user.email}? They stop working immediately.`) && revokeAll.mutate()}
+          className={smallBtn}
+        >
+          Revoke all keys
+        </button>
+      </div>
+    </Card>
+  );
+}
+
 function UserTransactions({ userId }: { userId: string }) {
   const [f, setF] = useState<Record<string, string>>({ type: "", status: "", from: "", to: "" });
   const [page, setPage] = useState(1);
@@ -265,7 +330,10 @@ function UserDetails({ id }: { id: string }) {
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[22rem_1fr]">
-        <BalancePanel user={u} onDone={refresh} />
+        <div className="space-y-6">
+          <BalancePanel user={u} onDone={refresh} />
+          <ApiPanel user={u} api={data.api} onDone={refresh} />
+        </div>
 
         <div className="min-w-0">
           <div className="mb-4 inline-flex rounded-full border border-border bg-surface p-1" role="tablist">
