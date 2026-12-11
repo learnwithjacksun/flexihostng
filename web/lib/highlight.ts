@@ -48,6 +48,9 @@ function getHighlighter() {
  * (use `#` in shell/Python); the markers are removed from the output.
  */
 export async function highlight(code: string, lang: CodeLang) {
+  // Shiki reads the clock while tokenizing; Cache Components only allows that inside a cached scope.
+  // The output is fully determined by (code, lang), so caching it is exactly right.
+  "use cache";
   const h = await getHighlighter();
   return h.codeToHtml(code.replace(/\s+$/, ""), {
     lang,

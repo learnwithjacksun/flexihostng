@@ -45,3 +45,22 @@ Notes:
 - Prices are always recomputed on the server; the client price is never trusted.
 - Debit first, then call the provider. A definite provider rejection refunds automatically.
 - If the provider's outcome is unknown (timeout / 5xx), the order goes to **review** with no auto-refund. An admin checks the provider and refunds from `/admin` → Orders. This matters most for accounts, because the provider's purchase call is not retry-safe.
+
+## Developer API & webhooks
+
+Users create API keys and an optional webhook on `/developers`; the public reference is `/docs`.
+
+- **API:** `/api/v1/*`, `Authorization: Bearer fh_live_…`. Keys are stored as SHA-256 hashes (shown once, max 5 per user). Same prices and wallet as the website. Purchases accept an `Idempotency-Key` header.
+- **Code:** purchases go through one service (`lib/orders/purchase.ts`) used by the website, the bot and the API. Errors are `OrderError`s mapped per surface (`lib/api-v1.ts` for the API).
+- **Admin:** `/admin/settings` → *Developer API* turns the API off for everyone and sets the per-key rate limit (default 120/min). `/admin/users/{id}` blocks one user's API access or revokes all their keys.
+- **Webhooks:** events are queued in `webhookdeliveries` (kept 30 days), signed with HMAC-SHA256 (`FlexiHost-Signature: v1=…` over `<timestamp>.<raw body>`), retried after 1 m, 5 m, 30 m, 2 h, 6 h, 12 h, and an endpoint is switched off after 50 failures in a row. URLs must be public `https://` (private/internal addresses are blocked; `http://localhost` is allowed in development only).
+
+### Background tick (required in production)
+
+`POST /api/internal/tick` refreshes in-flight orders from providers (codes, expiries and refunds, boost progress) and sends due webhooks. Something must call it regularly:
+
+- **The Telegram bot does it every 20 s** (`bot/src/ticker.ts`), using `BOT_API_SECRET`. Redeploy the bot after pulling this change.
+- **Backup/alternative:** set `CRON_SECRET` (32+ chars) and have a cron call it every minute:
+  `curl -X POST "$APP_URL/api/internal/tick" -H "x-cron-key: $CRON_SECRET"`
+
+Without a tick, orders still update when users open them, but webhooks for events nobody is watching are delayed.

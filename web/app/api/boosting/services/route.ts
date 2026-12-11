@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { per1000Kobo } from "@/lib/smm-pricing";
 import { Provider } from "@/models/provider";
@@ -5,6 +6,7 @@ import { SmmService } from "@/models/smm-service";
 
 /** Public catalog: enabled services from active SMM providers, with final prices. */
 export async function GET() {
+  await connection(); // live prices: always at request time, never baked in at build
   await connectDB();
   const providers = await Provider.find({ kind: "smm", active: true });
   const byId = new Map(providers.map((p) => [String(p._id), p]));

@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Alert02Icon, ArrowUpRight01Icon, Key01Icon, LinkSquare02Icon, SentIcon } from "@hugeicons/core-free-icons";
+import CopyCode from "@/components/docs/copy-code";
 import RequireAuth from "@/components/require-auth";
 import CopyButton from "@/components/ui/copy-button";
 import { Toggle } from "@/components/ui/filters";
@@ -525,8 +526,8 @@ function QuickStart() {
       </div>
       <div className="relative mt-3">
         <pre className="overflow-x-auto rounded-2xl bg-[#0e0b16] p-4 pr-12 font-mono text-xs leading-relaxed text-[#e4e4f9]">{snippet}</pre>
-        <div className="absolute right-2 top-2 rounded-full bg-white/90">
-          <CopyButton text={snippet.replace(/\\\n\s+/g, "")} variant="icon" />
+        <div className="absolute right-2 top-2">
+          <CopyCode text={snippet.replace(/\\\n\s+/g, "")} />
         </div>
       </div>
       <Link href="/docs" className={`${btn} mt-4 bg-brand text-brand-foreground hover:brightness-110`}>
