@@ -19,7 +19,7 @@ type UserLike = { _id: Types.ObjectId };
 
 /** Who is buying and how: the source is recorded on the order; clientRef makes the purchase idempotent. */
 export type PurchaseContext = {
-  source: "web" | "bot" | "api";
+  source: "web" | "bot" | "whatsapp" | "api";
   clientRef?: string;
   apiKeyId?: Types.ObjectId;
 };

@@ -1,5 +1,5 @@
 import { jsonError } from "@/lib/api";
-import { isBotRequest } from "@/lib/bot-auth";
+import { CHANNELS, botChannel } from "@/lib/bot-auth";
 import { connectDB } from "@/lib/mongodb";
 import { syncOrder } from "@/lib/order-sync";
 import { Order } from "@/models/order";
@@ -7,22 +7,27 @@ import { User } from "@/models/user";
 
 const WINDOW_MS = 60 * 60 * 1000;
 
-/** Number orders of linked users that now have an outcome the user hasn't been told about. */
+/**
+ * Number orders of users linked to the calling bot's app that now have an outcome the user hasn't
+ * been told about on that app. Each app keeps its own "notified" field, so a user linked on both gets both.
+ */
 export async function GET(request: Request) {
-  if (!isBotRequest(request.headers)) return jsonError("Forbidden", 403);
+  const channel = botChannel(request.headers);
+  if (!channel) return jsonError("Forbidden", 403);
+  const { idField, notifiedField } = CHANNELS[channel];
   await connectDB();
 
-  const users = await User.find({ telegramId: { $exists: true }, suspended: { $ne: true } })
-    .select("telegramId")
+  const users = await User.find({ [idField]: { $exists: true }, suspended: { $ne: true } })
+    .select(idField)
     .lean();
-  const chats = new Map(users.map((u) => [String(u._id), u.telegramId!]));
+  const chats = new Map(users.map((u) => [String(u._id), u[idField]!]));
 
   const orders = await Order.find({
     userId: { $in: users.map((u) => u._id) },
     kind: "numbers",
     createdAt: { $gt: new Date(Date.now() - WINDOW_MS) },
     status: { $in: ["active", "completed", "refunded"] },
-    botNotifiedAt: { $exists: false },
+    [notifiedField]: { $exists: false },
   })
     .sort({ createdAt: 1 })
     .limit(50);
@@ -36,7 +41,9 @@ export async function GET(request: Request) {
     return [
       {
         id: String(o._id),
-        telegramId: chats.get(String(o.userId))!,
+        chatId: chats.get(String(o.userId))!,
+        // Older Telegram bot builds read this name.
+        ...(channel === "telegram" && { telegramId: chats.get(String(o.userId))! }),
         title: o.title,
         status: o.status,
         phone: meta.phone ?? null,

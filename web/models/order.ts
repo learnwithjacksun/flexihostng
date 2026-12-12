@@ -22,8 +22,9 @@ const orderSchema = new mongoose.Schema(
     refunded: { type: Boolean, default: false },
     error: { type: String },
     botNotifiedAt: { type: Date }, // the Telegram bot has told the user the outcome
-    /** Where the order was placed. */
-    source: { type: String, enum: ["web", "bot", "api"], default: "web" },
+    waNotifiedAt: { type: Date }, // the WhatsApp bot has told the user the outcome
+    /** Where the order was placed ("bot" is the Telegram bot). */
+    source: { type: String, enum: ["web", "bot", "whatsapp", "api"], default: "web" },
     /** Caller's idempotency key (API `Idempotency-Key`): one order per user per key. */
     clientRef: { type: String },
     apiKeyId: { type: mongoose.Schema.Types.ObjectId, ref: "ApiKey" },

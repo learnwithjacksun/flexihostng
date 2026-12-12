@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { isUnlocked } from "@/lib/admin-pass";
 import { getSession } from "@/lib/auth";
-import { botTelegramId } from "@/lib/bot-auth";
+import { botUser } from "@/lib/bot-auth";
 import { connectDB } from "@/lib/mongodb";
 import { OrderError } from "@/lib/orders/errors";
 import { User } from "@/models/user";
@@ -12,13 +12,13 @@ export const adminEmails = () =>
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
 
-/** The signed-in user's DB document (web cookie, or the Telegram bot acting for a linked user), or null. */
+/** The signed-in user's DB document (web cookie, or a chat bot acting for a linked user), or null. */
 export async function getCurrentUser() {
   const session = await getSession();
-  const telegramId = session ? null : botTelegramId(await headers());
-  if (!session && !telegramId) return null;
+  const bot = session ? null : botUser(await headers());
+  if (!session && !bot) return null;
   await connectDB();
-  const user = session ? await User.findById(session.uid) : await User.findOne({ telegramId });
+  const user = session ? await User.findById(session.uid) : await User.findOne({ [bot!.field]: bot!.id });
   // Suspended users are treated as signed out everywhere.
   return user && !user.suspended ? user : null;
 }

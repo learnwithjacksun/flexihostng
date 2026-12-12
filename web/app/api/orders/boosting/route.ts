@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { z } from "zod";
 import { jsonError } from "@/lib/api";
-import { isBotRequest } from "@/lib/bot-auth";
+import { CHANNELS, botChannel } from "@/lib/bot-auth";
 import { handleAuthError, requireUser } from "@/lib/current-user";
 import { buyBoost } from "@/lib/orders/purchase";
 
@@ -16,7 +16,8 @@ export async function POST(request: Request) {
     const user = await requireUser();
     const parsed = bodySchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return jsonError("Check the link and quantity and try again");
-    const source = isBotRequest(await headers()) ? "bot" : "web";
+    const channel = botChannel(await headers());
+    const source = channel ? CHANNELS[channel].source : "web";
     const { order } = await buyBoost(user, parsed.data, { source });
     return Response.json({ orderId: String(order._id) });
   } catch (err) {

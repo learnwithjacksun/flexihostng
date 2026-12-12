@@ -5,6 +5,8 @@ export const communityLinks = {
   telegram: process.env.NEXT_PUBLIC_TELEGRAM_CHANNEL_URL,
   whatsapp: process.env.NEXT_PUBLIC_WHATSAPP_URL,
   bot: process.env.NEXT_PUBLIC_TELEGRAM_BOT_URL,
+  /** wa.me link to the WhatsApp bot. Its button stays hidden until this is set. */
+  whatsappBot: process.env.NEXT_PUBLIC_WHATSAPP_BOT_URL,
 };
 
 /** Sections of the landing page, linked from the header and footer on every page. */

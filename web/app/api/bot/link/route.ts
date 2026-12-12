@@ -1,25 +1,29 @@
 import { z } from "zod";
 import { jsonError } from "@/lib/api";
-import { isBotRequest } from "@/lib/bot-auth";
+import { CHANNELS, botChannel } from "@/lib/bot-auth";
 import { consumeOtp } from "@/lib/otp";
 import { verifySchema } from "@/lib/validation";
 import { User } from "@/models/user";
 
-const bodySchema = verifySchema.extend({ telegramId: z.string().regex(/^\d{1,20}$/) });
+const bodySchema = verifySchema.extend({ telegramId: z.string().optional(), whatsappId: z.string().optional() });
 
-/** Link a Telegram account after the user proves they own the email. */
+/** Link a chat account (Telegram or WhatsApp, by the bot's key) after the user proves they own the email. */
 export async function POST(request: Request) {
-  if (!isBotRequest(request.headers)) return jsonError("Forbidden", 403);
+  const channel = botChannel(request.headers);
+  if (!channel) return jsonError("Forbidden", 403);
+  const { idField, idRe } = CHANNELS[channel];
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError("Enter the 5-digit code");
-  const { email, code, telegramId } = parsed.data;
+  const { email, code } = parsed.data;
+  const chatId = parsed.data[idField]; // each key may only link its own app's id
+  if (!chatId || !idRe.test(chatId)) return jsonError("Bad request");
 
   try {
     const result = await consumeOtp(email, code);
     if ("error" in result) return jsonError(result.error!, result.status);
-    // A Telegram account points at one user only.
-    await User.updateMany({ telegramId, _id: { $ne: result.user._id } }, { $unset: { telegramId: 1 } });
-    await User.updateOne({ _id: result.user._id }, { $set: { telegramId } });
+    // A chat account points at one user only.
+    await User.updateMany({ [idField]: chatId, _id: { $ne: result.user._id } }, { $unset: { [idField]: 1 } });
+    await User.updateOne({ _id: result.user._id }, { $set: { [idField]: chatId } });
     return Response.json({ ok: true, email: result.user.email });
   } catch (err) {
     console.error("[bot/link]", err);

@@ -78,7 +78,8 @@ export default function OrdersTable({ userId }: { userId?: string }) {
           <Badge tone="blue">{kindLabel[o.kind] ?? o.kind}</Badge>
           {/* Where it was placed: website orders get no badge; bot and API orders are labelled */}
           {o.source === "api" && <Badge tone="brand">API</Badge>}
-          {o.source === "bot" && <Badge tone="gray">Bot</Badge>}
+          {o.source === "bot" && <Badge tone="gray">Telegram</Badge>}
+          {o.source === "whatsapp" && <Badge tone="green">WhatsApp</Badge>}
         </span>
       ),
     },
