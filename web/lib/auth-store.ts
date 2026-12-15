@@ -6,6 +6,10 @@ type AuthStore = {
   open: boolean;
   step: Step;
   email: string;
+  /** Sign-up bonus (kobo) just credited to a brand-new account; shown in a celebration modal. */
+  bonusKobo: number;
+  setBonus: (kobo: number) => void;
+  clearBonus: () => void;
   /** Runs after sign-in (and phone step) completes, to resume an interrupted action. */
   onSuccess?: () => void;
   openModal: (onSuccess?: () => void) => void;
@@ -22,6 +26,9 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   open: false,
   step: "email",
   email: "",
+  bonusKobo: 0,
+  setBonus: (kobo) => set({ bonusKobo: kobo }),
+  clearBonus: () => set({ bonusKobo: 0 }),
   onSuccess: undefined,
   openModal: (onSuccess) => set({ open: true, step: "email", onSuccess }),
   openPhone: (onSuccess) => set({ open: true, step: "phone", onSuccess }),

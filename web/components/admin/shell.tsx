@@ -15,6 +15,7 @@ import {
   Invoice01Icon,
   Layers01Icon,
   Menu02Icon,
+  PlayCircleIcon,
   Settings01Icon,
   ShoppingBag01Icon,
   UserMultiple02Icon,
@@ -32,6 +33,7 @@ const nav = [
   { href: "/admin/payment-providers", label: "Payment providers", icon: CreditCardIcon },
   { href: "/admin/service-providers", label: "Service providers", icon: ApiIcon },
   { href: "/admin/smm-services", label: "SMM services", icon: Layers01Icon },
+  { href: "/admin/tutorials", label: "Tutorials", icon: PlayCircleIcon },
   { href: "/admin/activity", label: "Activity log", icon: Activity01Icon },
   { href: "/admin/settings", label: "Settings", icon: Settings01Icon },
 ];

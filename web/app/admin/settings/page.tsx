@@ -61,6 +61,47 @@ function ApiSettingsForm({ initial, onSaved }: { initial: ApiSettings; onSaved: 
   );
 }
 
+type BonusSettings = { amountNaira: number };
+
+/** Wallet credit every new account starts with. 0 switches the sign-up bonus off. */
+function SignupBonusCard() {
+  const queryClient = useQueryClient();
+  const { data } = useQuery({ queryKey: ["admin-signup-bonus"], queryFn: () => api<BonusSettings>("/api/admin/settings/signup-bonus") });
+  return data ? <SignupBonusForm key={data.amountNaira} initial={data} onSaved={() => queryClient.invalidateQueries({ queryKey: ["admin-signup-bonus"] })} /> : null;
+}
+
+function SignupBonusForm({ initial, onSaved }: { initial: BonusSettings; onSaved: () => void }) {
+  const [amount, setAmount] = useState(String(initial.amountNaira));
+  const save = useMutation({
+    mutationFn: () => api("/api/admin/settings/signup-bonus", { amountNaira: Number(amount) }, "PATCH"),
+    onSuccess: () => {
+      toast.success("Sign-up bonus saved");
+      onSaved();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const n = Number(amount);
+  const valid = amount !== "" && Number.isInteger(n) && n >= 0 && n <= 100_000;
+  return (
+    <Card className="mt-5">
+      <p className="text-lg font-bold">Sign-up bonus</p>
+      <p className="mt-1 text-sm text-muted">
+        Every new account is credited this amount in its wallet the moment it&apos;s created, and sees a celebration pop-up. Set it to 0 to turn the bonus off. It only affects accounts created after you save.
+      </p>
+      <div className="mt-5 space-y-4">
+        <div>
+          <label htmlFor="signup-bonus" className="mb-2 block text-sm font-medium">Bonus amount (₦)</label>
+          <input id="signup-bonus" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} className={`${inputCls} max-w-40`} />
+          {!valid && <p className="mt-1 px-1 text-xs text-red-500">Between 0 and 100,000.</p>}
+        </div>
+        <button type="button" disabled={!valid || save.isPending || amount === String(initial.amountNaira)} onClick={() => save.mutate()} className="rounded-full bg-ink px-6 py-3 text-sm font-semibold text-ink-foreground disabled:opacity-50">
+          {save.isPending ? "Saving…" : "Save bonus"}
+        </button>
+      </div>
+    </Card>
+  );
+}
+
 export default function AdminSettings() {
   const queryClient = useQueryClient();
   const { data } = useAdminStatus();
@@ -145,6 +186,7 @@ export default function AdminSettings() {
         </button>
       </Card>
 
+      <SignupBonusCard />
       <ApiSettingsCard />
     </div>
   );

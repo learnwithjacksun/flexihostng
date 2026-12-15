@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { askEmail, showMenu } from "../common.js";
 import { config } from "../config.js";
 import { forget, resetStep, stateOf } from "../session.js";
-import { esc, show } from "../ui.js";
+import { esc, naira, show } from "../ui.js";
 
 export const auth = new Composer();
 
@@ -19,7 +19,7 @@ async function help(ctx: Context) {
   kb.text("🚪 Sign out", "logout").row().text("🏠 Menu", "menu");
   await show(
     ctx,
-    "<b>Help</b>\n\n• /menu opens the main menu\n• /cancel stops the current step\n• Your account and wallet are shared with the website\n• Virtual numbers are valid for 20 minutes. If no code arrives in time you're refunded automatically, or cancel earlier for a full refund",
+    "<b>Help</b>\n\n• /menu opens the main menu\n• /cancel stops the current step\n• Your account and wallet are shared with the website\n• Foreign numbers are valid for 20 minutes. If no code arrives in time you're refunded automatically, or cancel earlier for a full refund",
     kb,
   );
 }
@@ -52,8 +52,9 @@ export async function onCode(ctx: Context, text: string) {
     await ctx.reply("Send the 5-digit code from your email, or /cancel.");
     return;
   }
-  await api("/api/bot/link", { body: { email: s.email, code: text, telegramId: String(ctx.from!.id) } });
+  const linked = await api<{ signupBonusKobo?: number }>("/api/bot/link", { body: { email: s.email, code: text, telegramId: String(ctx.from!.id) } });
   s.email = undefined;
   await ctx.reply("✅ Signed in.");
+  if (linked.signupBonusKobo) await ctx.reply(`🎉 Welcome! You got a <b>${naira(linked.signupBonusKobo)}</b> sign-up bonus in your wallet.`, { parse_mode: "HTML" });
   await showMenu(ctx);
 }

@@ -1,6 +1,8 @@
 import { OTP_MAX_ATTEMPTS, hashOtp, safeEqual } from "@/lib/auth";
 import { adminEmails } from "@/lib/current-user";
 import { connectDB } from "@/lib/mongodb";
+import { getSignupBonusKobo } from "@/lib/settings";
+import { Transaction } from "@/models/transaction";
 import { Otp } from "@/models/otp";
 import { User } from "@/models/user";
 
@@ -25,17 +27,35 @@ export async function consumeOtp(email: string, code: string) {
 
   await otp.deleteOne();
 
-  // Find the user, or create the account automatically.
-  const user = await User.findOneAndUpdate(
+  // Find the user, or create the account automatically. A brand-new account starts with the
+  // sign-up bonus: it is part of the insert, so it can only ever be granted once.
+  const bonusKobo = await getSignupBonusKobo();
+  const created = await User.findOneAndUpdate(
     { email },
     {
-      $setOnInsert: { email },
+      $setOnInsert: { email, ...(bonusKobo > 0 ? { balance: bonusKobo, signupBonusKobo: bonusKobo } : {}) },
       ...(adminEmails().includes(email) ? { $set: { role: "admin" } } : {}),
     },
-    { upsert: true, new: true },
+    { upsert: true, returnDocument: "after", includeResultMetadata: true },
   );
+  const user = created.value!;
+  const isNew = !created.lastErrorObject?.updatedExisting;
   if (user.suspended) {
     return { error: "This account has been suspended. Contact support.", status: 403 } as const;
   }
-  return { user } as const;
+
+  let signupBonusKobo = 0;
+  if (isNew && bonusKobo > 0) {
+    signupBonusKobo = bonusKobo;
+    // Receipt for the wallet history. The unique reference keeps it idempotent; never fail sign-in over it.
+    await Transaction.create({
+      userId: user._id,
+      type: "bonus",
+      status: "success",
+      amount: bonusKobo,
+      reference: `BONUS-${user._id}`,
+      description: "Sign-up bonus",
+    }).catch((err) => console.error("[otp] could not record sign-up bonus", err));
+  }
+  return { user, signupBonusKobo } as const;
 }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import Select from "@/components/ui/select";
+import TutorialsButton from "@/components/tutorials/tutorials-button";
 import { BrandGlyph, BrandTile } from "@/components/ui/brand-icon";
 import { Chip, ChipRow, EmptyState, SearchInput, Skeleton, Toggle, fieldCls, useDebounced } from "@/components/ui/filters";
 import { api, usePurchase } from "@/lib/api-client";
@@ -145,6 +146,7 @@ export default function AccountsPage() {
     <div>
       <h1 className="text-3xl font-bold tracking-tight">Social media accounts</h1>
       <p className="mt-2 text-muted">Verified accounts delivered instantly after purchase.</p>
+      <TutorialsButton service="accounts" label="How to buy an account" className="mt-4" />
 
       <div className="mt-6 space-y-4 rounded-3xl border border-border p-4 sm:p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">

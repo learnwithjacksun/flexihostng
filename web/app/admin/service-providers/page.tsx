@@ -8,7 +8,7 @@ export default function AdminServiceProviders() {
     <div>
       <PageHeader
         title="Service providers"
-        subtitle="The APIs that fulfil orders: SMM panels (Perfect Panel or any standard API v2), virtual numbers and accounts. Keys are encrypted before they're stored and are never shown again."
+        subtitle="The APIs that fulfil orders: SMM panels (Perfect Panel or any standard API v2), foreign numbers and accounts. Keys are encrypted before they're stored and are never shown again."
       />
       <ProvidersTab />
     </div>

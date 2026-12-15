@@ -26,6 +26,7 @@ type P = {
   adapter: string;
   baseUrl: string;
   markupPercent: number;
+  fixedMarkupKobo: number;
   currencyRate: number;
   active: boolean;
   keyHint: string | null;
@@ -36,6 +37,12 @@ const kindIcon = { smm: RocketIcon, numbers: SmartPhone01Icon, accounts: UserMul
 const field =
   "w-full rounded-full border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-brand";
 const dots = "••••";
+const nairaToKobo = (v: string) => Math.max(0, Math.round((Number(v) || 0) * 100));
+const fixedHint: Record<Kind, string> = {
+  smm: "Flat ₦ added per 1,000 on top of the %.",
+  numbers: "Flat ₦ added per number on top of the %.",
+  accounts: "Flat ₦ added per account on top of the %.",
+};
 
 function Label({ children, hint }: { children: React.ReactNode; hint?: string }) {
   return (
@@ -51,7 +58,7 @@ function Label({ children, hint }: { children: React.ReactNode; hint?: string })
 function AddDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const [preset, setPreset] = useState<Preset | null>(null);
   const [kind, setKind] = useState<Kind>("smm");
-  const [form, setForm] = useState({ name: "", url: "", apiKey: "", markup: "20", rate: "1" });
+  const [form, setForm] = useState({ name: "", url: "", apiKey: "", markup: "20", fixed: "0", rate: "1" });
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   useEffect(() => {
@@ -75,6 +82,7 @@ function AddDialog({ onClose, onDone }: { onClose: () => void; onDone: () => voi
         baseUrl: finalUrl,
         apiKey: form.apiKey.trim(),
         markupPercent: Number(form.markup) || 0,
+        fixedMarkupKobo: nairaToKobo(form.fixed),
         currencyRate: Number(form.rate) || 1,
       }),
     onSuccess: async (r) => {
@@ -186,6 +194,10 @@ function AddDialog({ onClose, onDone }: { onClose: () => void; onDone: () => voi
                 <Label hint="Added on top of the provider's price.">Markup %</Label>
                 <input className={field} inputMode="decimal" value={form.markup} onChange={set("markup")} />
               </div>
+              <div>
+                <Label hint={fixedHint[effKind]}>Fixed markup ₦</Label>
+                <input className={field} inputMode="decimal" value={form.fixed} onChange={set("fixed")} />
+              </div>
               {effKind === "smm" && (
                 <div>
                   <Label hint="₦ per 1 unit of the panel's currency (1 if it already prices in naira).">Currency rate</Label>
@@ -220,6 +232,7 @@ function ProviderCard({ p, onChange }: { p: P; onChange: () => void }) {
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState(p.baseUrl);
   const [markup, setMarkup] = useState(String(p.markupPercent));
+  const [fixed, setFixed] = useState(String((p.fixedMarkupKobo ?? 0) / 100));
   const [rate, setRate] = useState(String(p.currencyRate));
   const [newKey, setNewKey] = useState("");
 
@@ -340,6 +353,10 @@ function ProviderCard({ p, onChange }: { p: P; onChange: () => void }) {
                   <Label>Markup %</Label>
                   <input className={field} inputMode="decimal" value={markup} onChange={(e) => setMarkup(e.target.value)} />
                 </div>
+                <div className="w-40">
+                  <Label hint={fixedHint[p.kind]}>Fixed markup ₦</Label>
+                  <input className={field} inputMode="decimal" value={fixed} onChange={(e) => setFixed(e.target.value)} />
+                </div>
                 {p.kind === "smm" && (
                   <div className="w-40">
                     <Label>NGN rate</Label>
@@ -350,7 +367,7 @@ function ProviderCard({ p, onChange }: { p: P; onChange: () => void }) {
                   type="button"
                   className={smallBtn}
                   disabled={patch.isPending}
-                  onClick={() => patch.mutate({ markupPercent: Number(markup) || 0, currencyRate: Number(rate) || 1 })}
+                  onClick={() => patch.mutate({ markupPercent: Number(markup) || 0, fixedMarkupKobo: nairaToKobo(fixed), currencyRate: Number(rate) || 1 })}
                 >
                   Save pricing
                 </button>
@@ -425,7 +442,7 @@ export default function ProvidersTab() {
             ) : (
               <div className="space-y-3">
                 {group.map((p) => (
-                  <ProviderCard key={`${p.id}-${p.keyHint}-${p.baseUrl}-${p.markupPercent}-${p.currencyRate}`} p={p} onChange={refresh} />
+                  <ProviderCard key={`${p.id}-${p.keyHint}-${p.baseUrl}-${p.markupPercent}-${p.fixedMarkupKobo}-${p.currencyRate}`} p={p} onChange={refresh} />
                 ))}
               </div>
             )}

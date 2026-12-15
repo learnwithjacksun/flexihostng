@@ -106,7 +106,7 @@ function AuthButton() {
 const serviceLinks = [
   { href: "/accounts", label: "Social media accounts", icon: UserMultiple02Icon },
   { href: "/boosting", label: "Social media boosting", icon: RocketIcon },
-  { href: "/numbers", label: "Virtual numbers", icon: SmartPhone01Icon },
+  { href: "/numbers", label: "Foreign Numbers", icon: SmartPhone01Icon },
 ];
 
 function MobileMenu() {

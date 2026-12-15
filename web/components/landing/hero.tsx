@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
 import GetStartedButton from "./get-started-button";
@@ -31,17 +30,18 @@ export default function Hero() {
             for creators and businesses.
           </h1>
           <p className="mx-auto mt-6 max-w-xl text-lg text-white/75 text-pretty sm:mx-0">
-            Get virtual numbers for OTP verification, grow your social media and buy ready-to-use accounts. One naira
+            Get foreign numbers and international numbers for OTP verification, grow your social media and buy ready-to-use accounts. One naira
             wallet, instant delivery and automatic refunds.
           </p>
           <div className="mt-9 flex flex-wrap justify-center gap-3 sm:justify-start">
             <GetStartedButton className="bg-white text-brand-ink hover:bg-lavender" />
-            <Link
-              href="#services"
-              className="inline-flex items-center rounded-full border border-white/25 px-6 py-3.5 text-sm font-semibold transition hover:bg-white/10"
-            >
-              Explore services
-            </Link>
+            <GetStartedButton
+              signedOutLabel="Fund my account"
+              signedInLabel="Fund my account"
+              signedInHref="/wallet"
+              goAfterSignIn
+              className="border border-white/25 hover:bg-white/10"
+            />
           </div>
           <ul className="mt-10 flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm text-white/75 sm:justify-start">
             {points.map((p) => (

@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     // A chat account points at one user only.
     await User.updateMany({ [idField]: chatId, _id: { $ne: result.user._id } }, { $unset: { [idField]: 1 } });
     await User.updateOne({ _id: result.user._id }, { $set: { [idField]: chatId } });
-    return Response.json({ ok: true, email: result.user.email });
+    return Response.json({ ok: true, email: result.user.email, signupBonusKobo: result.signupBonusKobo });
   } catch (err) {
     console.error("[bot/link]", err);
     return jsonError("Something went wrong. Try again.", 500);

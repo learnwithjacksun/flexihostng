@@ -4,7 +4,7 @@ import LegalPage, { type LegalSection } from "@/components/legal-page";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
-  description: "The terms that apply when you use FlexiHost's virtual numbers, social media boosting and account services.",
+  description: "The terms that apply when you use FlexiHost's foreign numbers, social media boosting and account services.",
   alternates: { canonical: "/terms" },
 };
 
@@ -46,7 +46,7 @@ const sections: LegalSection[] = [
     ),
   },
   {
-    title: "Virtual numbers",
+    title: "Foreign Numbers",
     body: (
       <ul>
         <li>You are only charged when a number is assigned to you.</li>

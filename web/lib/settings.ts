@@ -14,6 +14,29 @@ export async function getTopupLimits() {
   return { min: get("minTopupNaira", DEFAULT_MIN_TOPUP), max: get("maxTopupNaira", DEFAULT_MAX_TOPUP) };
 }
 
+// ---- Sign-up bonus ----
+
+export const DEFAULT_SIGNUP_BONUS_NAIRA = 100;
+
+let bonusCache: { at: number; kobo: number } | null = null;
+
+/** Wallet credit (kobo) given to every new account. 0 turns it off. Read on every sign-in, so cached briefly. */
+export async function getSignupBonusKobo(): Promise<number> {
+  if (bonusCache && Date.now() - bonusCache.at < 15_000) return bonusCache.kobo;
+  await connectDB();
+  const row = await Setting.findOne({ key: "signupBonusNaira" }).lean();
+  const naira = row ? Number(row.value) : DEFAULT_SIGNUP_BONUS_NAIRA;
+  const kobo = Number.isFinite(naira) && naira > 0 ? Math.round(naira * 100) : 0;
+  bonusCache = { at: Date.now(), kobo };
+  return kobo;
+}
+
+export async function setSignupBonusNaira(naira: number) {
+  await connectDB();
+  await Setting.updateOne({ key: "signupBonusNaira" }, { $set: { value: naira } }, { upsert: true });
+  bonusCache = null;
+}
+
 // ---- Developer API ----
 
 export const DEFAULT_API_RATE_LIMIT = 120; // requests per minute per key

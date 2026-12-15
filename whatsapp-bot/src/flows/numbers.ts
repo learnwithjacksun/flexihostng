@@ -27,7 +27,7 @@ export async function home(chat: string) {
   const { services } = await options();
   const popular = POPULAR_SERVICES.flatMap((k) => services.find((s) => platformOf(s.name).key === k) ?? []);
   const c = choices(serviceItems(chat, popular.length ? popular : services.slice(0, 8)));
-  await say(chat, `📱 *Virtual numbers*\n\nPick a service, or *type its name* to search.\n\n${c.text}\n0. Menu`, {
+  await say(chat, `📱 *Foreign Numbers*\n\nPick a service, or *type its name* to search.\n\n${c.text}\n0. Menu`, {
     options: c.options,
     onText: (text) => searchServices(chat, text),
   });

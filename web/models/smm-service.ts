@@ -12,6 +12,8 @@ const smmServiceSchema = new mongoose.Schema(
     enabled: { type: Boolean, default: true },
     /** Final NGN price per 1000 (kobo). When set it replaces rate x currency x markup. */
     priceOverrideKobo: { type: Number, min: 0 },
+    /** Flat markup per 1000 (kobo). When set it replaces the provider's fixed markup for this service. */
+    fixedMarkupKobo: { type: Number, min: 0 },
   },
   { timestamps: true },
 );

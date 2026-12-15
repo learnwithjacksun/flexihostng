@@ -16,6 +16,7 @@ export function configOf(p: ProviderLike): ProviderConfig {
     baseUrl: p.baseUrl,
     apiKey: decrypt(p.apiKeyEnc),
     markupPercent: p.markupPercent ?? 0,
+    fixedMarkupKobo: p.fixedMarkupKobo ?? 0,
     currencyRate: p.currencyRate ?? 1,
   };
 }
@@ -32,6 +33,13 @@ export async function activeProvider(kind: "numbers" | "accounts") {
   return p;
 }
 
-/** Price with markup applied, in kobo (input is provider currency amount). */
-export const withMarkupKobo = (providerAmount: number, p: { markupPercent?: number | null; currencyRate?: number | null }) =>
-  Math.ceil(providerAmount * (p.currencyRate ?? 1) * (1 + (p.markupPercent ?? 0) / 100) * 100);
+/**
+ * Price with markup applied, in kobo (input is provider currency amount): the % markup
+ * first, then the flat fixed markup on top (per number / per account / per 1000 for SMM).
+ */
+export const withMarkupKobo = (
+  providerAmount: number,
+  p: { markupPercent?: number | null; currencyRate?: number | null; fixedMarkupKobo?: number | null },
+) =>
+  Math.ceil(providerAmount * (p.currencyRate ?? 1) * (1 + (p.markupPercent ?? 0) / 100) * 100) +
+  Math.max(0, Math.round(p.fixedMarkupKobo ?? 0));

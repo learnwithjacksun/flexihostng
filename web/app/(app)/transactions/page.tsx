@@ -7,7 +7,7 @@ import { formatNaira } from "@/lib/money";
 
 type Tx = {
   id: string;
-  type: "topup" | "purchase" | "refund" | "admin_credit" | "admin_debit";
+  type: "topup" | "purchase" | "refund" | "admin_credit" | "admin_debit" | "bonus";
   status: "pending" | "success" | "failed";
   amount: number;
   gateway: string | null;
@@ -28,6 +28,7 @@ const typeLabel: Record<Tx["type"], string> = {
   refund: "Refund",
   admin_credit: "Account credit",
   admin_debit: "Account debit",
+  bonus: "Bonus",
 };
 
 function TransactionList() {

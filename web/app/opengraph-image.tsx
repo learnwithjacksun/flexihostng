@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
-export const alt = "FlexiHost: the all-in-one digital hub for virtual numbers, social media boosting and accounts";
+export const alt = "FlexiHost: the all-in-one digital hub for foreign numbers, social media boosting and accounts";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -35,7 +35,7 @@ export default async function OpengraphImage() {
         <div style={{ display: "flex", flexDirection: "column" }}>
           <span style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.05, letterSpacing: -2 }}>The all-in-one digital hub</span>
           <span style={{ marginTop: 24, fontSize: 32, color: "rgba(255,255,255,0.75)" }}>
-            Virtual numbers · Social media boosting · Accounts
+            Foreign Numbers · Social media boosting · Accounts
           </span>
         </div>
         <span style={{ fontSize: 22, color: "rgba(255,255,255,0.5)", letterSpacing: 4 }}>

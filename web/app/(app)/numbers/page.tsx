@@ -4,6 +4,7 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Select from "@/components/ui/select";
+import TutorialsButton from "@/components/tutorials/tutorials-button";
 import Flag from "@/components/ui/flag";
 import { BrandTile } from "@/components/ui/brand-icon";
 import { Skeleton } from "@/components/ui/filters";
@@ -75,8 +76,9 @@ function NumbersForm() {
 
   return (
     <div className="max-w-2xl">
-      <h1 className="text-3xl font-bold tracking-tight">Virtual numbers</h1>
+      <h1 className="text-3xl font-bold tracking-tight">Foreign Numbers</h1>
       <p className="mt-2 text-muted">Get a number to receive SMS and OTP codes for verification.</p>
+      <TutorialsButton service="numbers" label="How to get a number" className="mt-4" />
 
       {isPending && (
         <div className="mt-8 space-y-4">
@@ -87,7 +89,7 @@ function NumbersForm() {
       )}
       {error && (
         <p className="mt-10 rounded-2xl border border-border bg-surface p-6 text-muted">
-          Virtual numbers are unavailable right now. Please try again later.
+          Foreign numbers are unavailable right now. Please try again later.
         </p>
       )}
 

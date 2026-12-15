@@ -43,7 +43,7 @@ export const presets: Preset[] = [
   {
     id: "youngpg-virtual",
     title: "YoungPG Virtual",
-    description: "Virtual numbers for SMS and OTP (SMS-Activate style API).",
+    description: "Foreign numbers for SMS and OTP (SMS-Activate style API).",
     kind: "numbers",
     adapter: "youngpg-numbers",
     url: "https://youngpgvirtual.com/stubs/handler_api.php",
@@ -72,7 +72,7 @@ export const adapterForKind: Record<Kind, Preset["adapter"]> = {
 
 export const kindMeta: Record<Kind, { label: string; plural: string; blurb: string }> = {
   smm: { label: "Social media boosting", plural: "SMM panels", blurb: "Followers, likes and views" },
-  numbers: { label: "Virtual numbers", plural: "Virtual number providers", blurb: "SMS and OTP numbers" },
+  numbers: { label: "Foreign Numbers", plural: "Foreign number providers", blurb: "SMS and OTP numbers" },
   accounts: { label: "Social media accounts", plural: "Account providers", blurb: "Ready-made accounts" },
 };
 

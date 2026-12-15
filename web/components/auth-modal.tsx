@@ -173,7 +173,7 @@ function PhoneStep() {
 }
 
 function OtpStep({ email }: { email: string }) {
-  const { backToEmail, goToPhone, finish } = useAuthStore();
+  const { backToEmail, goToPhone, finish, setBonus } = useAuthStore();
   const queryClient = useQueryClient();
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -187,9 +187,10 @@ function OtpStep({ email }: { email: string }) {
 
   const verify = useMutation({
     mutationFn: (code: string) => post("/api/auth/verify-otp", { email, code }),
-    onSuccess: (data: { needsPhone?: boolean }) => {
+    onSuccess: (data: { needsPhone?: boolean; signupBonusKobo?: number }) => {
       queryClient.invalidateQueries({ queryKey: ["me"] });
-      toast.success("Signed in");
+      if (data.signupBonusKobo) setBonus(data.signupBonusKobo);
+      else toast.success("Signed in");
       if (data.needsPhone) goToPhone();
       else finish();
     },

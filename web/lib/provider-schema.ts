@@ -8,6 +8,7 @@ export const providerBody = z.object({
   baseUrl: z.url(),
   apiKey: z.string().trim().min(1),
   markupPercent: z.number().min(0).max(1000),
+  fixedMarkupKobo: z.number().int().min(0).max(100_000_000).optional(),
   currencyRate: z.number().min(0),
   active: z.boolean().optional(),
 });
@@ -20,6 +21,7 @@ export const providerView = (p: InstanceType<typeof Provider>) => ({
   adapter: p.adapter,
   baseUrl: p.baseUrl,
   markupPercent: p.markupPercent,
+  fixedMarkupKobo: p.fixedMarkupKobo ?? 0,
   currencyRate: p.currencyRate,
   active: p.active,
   keyHint: p.keyHint ?? null,

@@ -9,6 +9,7 @@ const userSchema = new mongoose.Schema(
     suspended: { type: Boolean, default: false },
     telegramId: { type: String, unique: true, sparse: true }, // set when linked via the bot; unset (never null) to unlink
     whatsappId: { type: String, unique: true, sparse: true }, // WhatsApp chat id (…@c.us / …@lid), same rules as telegramId
+    signupBonusKobo: { type: Number, min: 0 }, // sign-up bonus credited when the account was created (info only)
     apiEnabled: { type: Boolean, default: true }, // admin switch for this user's developer API access
   },
   { timestamps: true },

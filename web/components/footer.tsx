@@ -11,7 +11,7 @@ const heading = "text-xs font-semibold uppercase tracking-wider text-muted";
 const linkCls = "text-sm text-foreground/80 transition hover:text-brand";
 
 const serviceLinks = [
-  { href: "/numbers", label: "Virtual numbers" },
+  { href: "/numbers", label: "Foreign Numbers" },
   { href: "/boosting", label: "Social media boosting" },
   { href: "/accounts", label: "Social media accounts" },
   { href: "/wallet", label: "Fund wallet" },

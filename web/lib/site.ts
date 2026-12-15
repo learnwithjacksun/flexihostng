@@ -28,7 +28,7 @@ export const site = {
   name: "FlexiHost",
   tagline: "The all-in-one digital hub",
   description:
-    "Virtual numbers for OTP verification, social media boosting and ready-to-use social media accounts, paid from one naira wallet and delivered instantly.",
+    "Foreign numbers for OTP verification, social media boosting and ready-to-use social media accounts, paid from one naira wallet and delivered instantly.",
   values: ["Flexibility", "Connectivity", "Speed", "Trust", "Growth", "Global Reach"],
 };
 

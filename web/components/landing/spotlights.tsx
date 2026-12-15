@@ -68,7 +68,7 @@ export default function Spotlights() {
     <section className="bg-surface/60 py-20 sm:py-28">
       <Container className="space-y-24 sm:space-y-32">
         <Row
-          eyebrow="Virtual numbers"
+          eyebrow="Foreign Numbers"
           title="Verify any app without giving out your own number"
           text="Choose the app and the country, and get a number in seconds. Your OTP code shows up on screen the moment it arrives."
           points={[

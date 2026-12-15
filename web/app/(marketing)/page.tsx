@@ -13,9 +13,10 @@ import PriceChecker from "@/components/landing/price-checker";
 import Services from "@/components/landing/services";
 import Spotlights from "@/components/landing/spotlights";
 import Testimonials from "@/components/landing/testimonials";
+import TutorialsSection from "@/components/landing/tutorials-section";
 import { site } from "@/lib/site";
 
-const title = "FlexiHost: virtual numbers, social media boosting & accounts";
+const title = "FlexiHost: foreign numbers, social media boosting & accounts";
 
 export const metadata: Metadata = {
   title: { absolute: title },
@@ -34,6 +35,7 @@ export default function Home() {
       <Spotlights />
       <PriceChecker />
       <HowItWorks />
+      <TutorialsSection />
       <Features />
       <Audience />
       <BotPromo />

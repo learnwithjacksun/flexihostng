@@ -12,6 +12,8 @@ const providerSchema = new mongoose.Schema(
     keyHint: { type: String }, // last 4 chars of the key, for display only
     lastTest: { type: mongoose.Schema.Types.Mixed }, // { ok, at, message } of the last connection test
     markupPercent: { type: Number, default: 20, min: 0 },
+    /** Flat markup in kobo added after the % markup: per number, per account, or per 1000 for SMM. */
+    fixedMarkupKobo: { type: Number, default: 0, min: 0 },
     /** NGN per 1 unit of the provider's currency (e.g. USD panels). 1 = already NGN. */
     currencyRate: { type: Number, default: 1, min: 0 },
     active: { type: Boolean, default: true },

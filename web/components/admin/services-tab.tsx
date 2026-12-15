@@ -17,6 +17,8 @@ type S = {
   max: number;
   enabled: boolean;
   priceOverrideKobo: number | null;
+  fixedMarkupKobo: number | null;
+  providerFixedMarkupKobo: number;
   per1000: number;
 };
 type Resp = {
@@ -27,6 +29,36 @@ type Resp = {
   totalPages: number;
   pageSize: number;
 };
+
+function FixedMarkupCell({ s, onSaved }: { s: S; onSaved: () => void }) {
+  const initial = s.fixedMarkupKobo != null ? String(s.fixedMarkupKobo / 100) : "";
+  const [value, setValue] = useState(initial);
+  const save = useMutation({
+    mutationFn: () => api(`/api/admin/services/${s.id}`, { fixedMarkupNaira: value.trim() === "" ? null : Number(value) }, "PATCH"),
+    onSuccess: () => {
+      toast.success("Fixed markup saved");
+      onSaved();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+      <input
+        value={value}
+        onChange={(e) => setValue(e.target.value.replace(/[^\d.]/g, ""))}
+        placeholder={s.providerFixedMarkupKobo ? `${s.providerFixedMarkupKobo / 100} (provider)` : "None"}
+        inputMode="decimal"
+        aria-label="Fixed markup per 1000 (naira)"
+        className="w-28 rounded-full border border-border bg-surface px-3 py-1.5 text-right text-xs outline-none focus:border-brand"
+      />
+      {value !== initial && (
+        <button type="button" disabled={save.isPending} onClick={() => save.mutate()} className={smallBtn}>
+          Save
+        </button>
+      )}
+    </div>
+  );
+}
 
 function PriceCell({ s, onSaved }: { s: S; onSaved: () => void }) {
   const [price, setPrice] = useState(s.priceOverrideKobo != null ? String(s.priceOverrideKobo / 100) : "");
@@ -129,13 +161,14 @@ export default function ServicesTable() {
       ),
     },
     { key: "override", header: "Override (₦)", align: "right", hideOnMobile: true, cell: (s) => <PriceCell key={`${s.id}-${s.priceOverrideKobo}`} s={s} onSaved={refresh} /> },
+    { key: "fixed", header: "Fixed markup (₦)", align: "right", hideOnMobile: true, cell: (s) => <FixedMarkupCell key={`${s.id}-${s.fixedMarkupKobo}`} s={s} onSaved={refresh} /> },
     { key: "on", header: "On", align: "center", cell: (s) => <Toggle s={s} onSaved={refresh} /> },
   ];
 
   return (
     <div>
       <p className="mb-4 text-sm text-muted">
-        Switch on the services you want to sell. The override replaces the automatic price (rate × currency × markup) with a fixed naira price per 1,000. Sync services from the Service providers page first.
+        Switch on the services you want to sell. The automatic price is rate × currency × markup % + a fixed ₦ markup per 1,000 (set per provider, or here per service to replace the provider&apos;s). The override replaces the whole automatic price with a fixed naira price per 1,000. Sync services from the Service providers page first.
       </p>
       <FilterBar
         values={f}

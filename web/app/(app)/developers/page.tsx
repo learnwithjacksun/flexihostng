@@ -543,7 +543,7 @@ function Developers() {
     <div className="max-w-3xl">
       <h1 className="text-3xl font-bold tracking-tight">Developers</h1>
       <p className="mt-2 text-muted">
-        Buy virtual numbers, boosts and accounts from your own app or website with the FlexiHost API. It uses your wallet and the same prices as the website.
+        Buy foreign numbers, boosts and accounts from your own app or website with the FlexiHost API. It uses your wallet and the same prices as the website.
       </p>
       <div className="mt-8 space-y-6">
         <QuickStart />

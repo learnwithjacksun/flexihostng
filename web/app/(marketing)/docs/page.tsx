@@ -11,7 +11,7 @@ import { DEFAULT_API_RATE_LIMIT } from "@/lib/settings";
 export const metadata: Metadata = {
   title: "API documentation",
   description:
-    "FlexiHost developer API: buy virtual numbers, social media boosting and accounts from your own app, with signed webhooks for order updates.",
+    "FlexiHost developer API: buy foreign numbers, social media boosting and accounts from your own app, with signed webhooks for order updates.",
   alternates: { canonical: "/docs" },
 };
 
@@ -86,7 +86,7 @@ const nav: NavGroup[] = [
     items: [
       { id: "order-object", label: "The order object" },
       { id: "balance", label: "Balance" },
-      { id: "numbers", label: "Virtual numbers" },
+      { id: "numbers", label: "Foreign Numbers" },
       { id: "boosting", label: "Social media boosting" },
       { id: "accounts", label: "Social media accounts" },
       { id: "orders", label: "Orders" },
@@ -258,7 +258,7 @@ export default function DocsPage() {
         <p className="text-sm font-semibold text-brand">Developers</p>
         <h1 className="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">FlexiHost API</h1>
         <p className="mt-4 max-w-2xl text-lg text-muted">
-          Buy virtual numbers, social media boosting and ready-to-use accounts from your own app or website, and get signed webhooks when
+          Buy foreign numbers, social media boosting and ready-to-use accounts from your own app or website, and get signed webhooks when
           orders change.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
@@ -476,7 +476,7 @@ async function buyNumber() {
             <p>Your wallet balance. Top up on the website; API purchases are paid from this balance.</p>
           </Endpoint>
 
-          <DocSection id="numbers" title="Virtual numbers">
+          <DocSection id="numbers" title="Foreign Numbers">
             <p>
               Rent a phone number to receive one SMS verification code (OTP). Each number is valid for <b>20 minutes</b> (see{" "}
               <Code>number.expires_at</Code>). If no code arrives in time, the number is cancelled and you are refunded automatically. You can also
@@ -808,7 +808,7 @@ async function buyNumber() {
             <div className="rounded-2xl border border-border p-4">
               <p className="text-sm font-semibold">11 December 2026: v1</p>
               <p className="mt-1 text-sm text-foreground/75">
-                First release: API keys, balance, virtual numbers, boosting, accounts, orders, idempotent purchases and signed webhooks.
+                First release: API keys, balance, foreign numbers, boosting, accounts, orders, idempotent purchases and signed webhooks.
               </p>
             </div>
           </DocSection>

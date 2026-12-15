@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import RequireAuth from "@/components/require-auth";
+import TutorialsButton from "@/components/tutorials/tutorials-button";
 import { useAuthStore } from "@/lib/auth-store";
 import { formatNaira } from "@/lib/money";
 import type { Me } from "@/lib/use-me";
@@ -100,6 +101,7 @@ function WalletView({ me }: { me: Me }) {
     <div className="max-w-xl">
       <h1 className="text-3xl font-bold tracking-tight">Fund wallet</h1>
       <p className="mt-2 text-muted">Top up once, then buy anything on Flexihost from your balance.</p>
+      <TutorialsButton service="wallet" label="How to fund your wallet" className="mt-4" />
 
       <div className="mt-6 rounded-3xl border border-border bg-surface p-6">
         <p className="text-sm text-muted">Current balance</p>

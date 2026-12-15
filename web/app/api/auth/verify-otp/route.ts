@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     const { user } = result;
     await setSession(String(user._id), user.email);
 
-    return Response.json({ ok: true, user: { email: user.email }, needsPhone: !user.phone });
+    return Response.json({ ok: true, user: { email: user.email }, needsPhone: !user.phone, signupBonusKobo: result.signupBonusKobo });
   } catch (err) {
     console.error("verify-otp failed", err);
     return Response.json({ error: "Something went wrong. Try again." }, { status: 500 });

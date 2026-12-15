@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import Select from "@/components/ui/select";
+import TutorialsButton from "@/components/tutorials/tutorials-button";
 import { BrandGlyph } from "@/components/ui/brand-icon";
 import { Chip, ChipRow, SearchInput, Skeleton, fieldCls } from "@/components/ui/filters";
 import { api, usePurchase } from "@/lib/api-client";
@@ -153,6 +154,7 @@ export default function BoostingPage() {
     <div className="min-w-0">
       <h1 className="text-3xl font-bold tracking-tight">Social media boosting</h1>
       <p className="mt-2 text-muted">Followers, likes, views and more, delivered to your link.</p>
+      <TutorialsButton service="boosting" label="How to boost" className="mt-4" />
 
       {isPending && (
         <div className="mt-8 grid gap-6 lg:grid-cols-2">

@@ -13,6 +13,7 @@ export type ProviderConfig = {
   baseUrl: string;
   apiKey: string;
   markupPercent: number;
+  fixedMarkupKobo: number;
   currencyRate: number;
 };
 

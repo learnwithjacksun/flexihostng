@@ -28,7 +28,7 @@ numbers.callbackQuery("n:home", async (ctx) => {
   const popular = POPULAR_SERVICES.flatMap((k) => services.find((s) => platformOf(s.name).key === k) ?? []);
   const kb = grid(new InlineKeyboard(), serviceButtons(popular.length ? popular : services.slice(0, 8))).text("🏠 Menu", "menu");
   stateOf(ctx).step = "numberService";
-  await show(ctx, "📱 <b>Virtual numbers</b>\n\nPick a service, or <b>type its name</b> to search.", kb);
+  await show(ctx, "📱 <b>Foreign Numbers</b>\n\nPick a service, or <b>type its name</b> to search.", kb);
 });
 
 export async function onNumberService(ctx: Context, text: string) {

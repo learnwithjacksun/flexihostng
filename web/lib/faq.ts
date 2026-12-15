@@ -2,7 +2,7 @@
 export const faqs: { q: string; a: string }[] = [
   {
     q: "What is FlexiHost?",
-    a: "FlexiHost is an all-in-one digital hub. You can get virtual numbers for OTP verification, boost your social media and buy ready-to-use social media accounts, all paid from one naira wallet.",
+    a: "FlexiHost is an all-in-one digital hub. You can get foreign numbers for OTP verification, boost your social media and buy ready-to-use social media accounts, all paid from one naira wallet.",
   },
   {
     q: "Do I need a password to sign in?",
@@ -13,7 +13,7 @@ export const faqs: { q: string; a: string }[] = [
     a: "Fund your wallet once by card or bank transfer through our secure payment partners. Your balance is then used for every purchase, and top-ups are added as soon as the payment is confirmed.",
   },
   {
-    q: "How long is a virtual number valid?",
+    q: "How long is a foreign number valid?",
     a: "Each one-time number is valid for 20 minutes. Your order page shows a live countdown, and the code appears on screen automatically the moment it arrives.",
   },
   {

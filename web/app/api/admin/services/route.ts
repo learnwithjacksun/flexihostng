@@ -43,6 +43,8 @@ export async function GET(request: Request) {
           max: s.max,
           enabled: s.enabled,
           priceOverrideKobo: s.priceOverrideKobo ?? null,
+          fixedMarkupKobo: s.fixedMarkupKobo ?? null,
+          providerFixedMarkupKobo: p?.fixedMarkupKobo ?? 0,
           per1000: p ? per1000Kobo(s, p) : 0,
         };
       }),

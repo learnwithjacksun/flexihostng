@@ -8,6 +8,8 @@ const body = z.object({
   enabled: z.boolean().optional(),
   /** Final price per 1000 in naira; null clears the override. */
   priceOverrideNaira: z.number().min(0).nullable().optional(),
+  /** Flat naira markup per 1000 for this service; null falls back to the provider's. */
+  fixedMarkupNaira: z.number().min(0).max(1_000_000).nullable().optional(),
 });
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -22,6 +24,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (parsed.data.priceOverrideNaira !== undefined) {
       update.priceOverrideKobo =
         parsed.data.priceOverrideNaira === null ? null : Math.round(parsed.data.priceOverrideNaira * 100);
+    }
+    if (parsed.data.fixedMarkupNaira !== undefined) {
+      update.fixedMarkupKobo =
+        parsed.data.fixedMarkupNaira === null ? null : Math.round(parsed.data.fixedMarkupNaira * 100);
     }
     const s = await SmmService.findByIdAndUpdate(id, update, { new: true }).catch(() => null);
     if (!s) return jsonError("Service not found", 404);

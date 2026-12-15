@@ -41,7 +41,7 @@ export default function PriceCheckerCard() {
       <div className="rounded-[28px] border border-border bg-background p-8 text-center text-muted">
         Live prices are unavailable right now. You can still browse numbers on the{" "}
         <Link href="/numbers" className="font-semibold text-brand underline-offset-4 hover:underline">
-          virtual numbers page
+          foreign numbers page
         </Link>
         .
       </div>

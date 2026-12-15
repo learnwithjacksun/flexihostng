@@ -8,7 +8,7 @@ import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 const labels: Record<string, string> = {
   accounts: "Social media accounts",
   boosting: "Social media boosting",
-  numbers: "Virtual numbers",
+  numbers: "Foreign Numbers",
   orders: "My orders",
   wallet: "Fund wallet",
   transactions: "Transactions",
