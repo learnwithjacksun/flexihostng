@@ -25,5 +25,5 @@ export const providerView = (p: InstanceType<typeof Provider>) => ({
   currencyRate: p.currencyRate,
   active: p.active,
   keyHint: p.keyHint ?? null,
-  lastTest: (p.lastTest as { ok: boolean; at: string; message: string } | undefined) ?? null,
+  lastTest: (p.lastTest as { ok: boolean; at: string; message: string; balance?: number; currency?: string | null } | undefined) ?? null,
 });

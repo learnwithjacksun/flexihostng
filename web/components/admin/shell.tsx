@@ -9,7 +9,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Activity01Icon,
   ApiIcon,
-  ArrowLeft01Icon,
+  Globe02Icon,
   CreditCardIcon,
   DashboardSquare01Icon,
   Invoice01Icon,
@@ -86,7 +86,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             <HugeiconsIcon icon={Menu02Icon} size={20} />
           </button>
           <Link href="/admin" className="flex items-center gap-2 text-lg font-bold tracking-tight">
-            <Logo height={20} />
+            <Logo height={18} />
             <span className="rounded-md bg-brand/20 px-1.5 py-0.5 text-[11px] font-semibold">Admin</span>
           </Link>
         </div>
@@ -96,8 +96,8 @@ function Shell({ children }: { children: React.ReactNode }) {
             href="/"
             className="flex items-center gap-1 rounded-full border border-border px-4 py-2 text-sm font-medium hover:bg-surface"
           >
-            <HugeiconsIcon icon={ArrowLeft01Icon} size={16} />
-            <span className="sm:hidden">Back</span><span className="hidden sm:inline">Back to site</span>
+            <HugeiconsIcon icon={Globe02Icon} size={16} />
+            <span className="sm:hidden">Site</span><span className="hidden sm:inline">Back to site</span>
           </Link>
         </div>
       </header>

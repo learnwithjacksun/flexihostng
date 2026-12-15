@@ -30,7 +30,7 @@ type P = {
   currencyRate: number;
   active: boolean;
   keyHint: string | null;
-  lastTest: { ok: boolean; at: string; message: string } | null;
+  lastTest: { ok: boolean; at: string; message: string; balance?: number; currency?: string | null } | null;
 };
 
 const kindIcon = { smm: RocketIcon, numbers: SmartPhone01Icon, accounts: UserMultiple02Icon } as const;
@@ -43,6 +43,20 @@ const fixedHint: Record<Kind, string> = {
   numbers: "Flat ₦ added per number on top of the %.",
   accounts: "Flat ₦ added per account on top of the %.",
 };
+
+/** The provider-side balance from the last successful test. Older tests only kept it inside the message text. */
+function lastBalance(t: P["lastTest"]): { amount: number; currency: string | null } | null {
+  if (!t?.ok) return null;
+  if (typeof t.balance === "number" && Number.isFinite(t.balance)) return { amount: t.balance, currency: t.currency ?? null };
+  const m = /Balance (?:([A-Z]{3}) )?(-?\d+(?:\.\d+)?)(?: ([A-Z]{3}))?/.exec(t.message);
+  return m ? { amount: Number(m[2]), currency: m[1] ?? m[3] ?? null } : null;
+}
+
+function formatBalance(b: { amount: number; currency: string | null }) {
+  const n = b.amount.toLocaleString("en-NG", { maximumFractionDigits: 2 });
+  if (!b.currency || b.currency === "NGN") return `₦${n}`;
+  return `${b.currency} ${n}`;
+}
 
 function Label({ children, hint }: { children: React.ReactNode; hint?: string }) {
   return (
@@ -265,6 +279,9 @@ function ProviderCard({ p, onChange }: { p: P; onChange: () => void }) {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const bal = lastBalance(p.lastTest);
+  const empty = !!bal && bal.amount <= 0;
+
   let host = p.baseUrl;
   try {
     host = new URL(p.baseUrl).host;
@@ -291,6 +308,23 @@ function ProviderCard({ p, onChange }: { p: P; onChange: () => void }) {
             </p>
           ) : (
             <p className="mt-1 text-xs text-muted">Not tested yet</p>
+          )}
+        </div>
+        <div
+          className={`min-w-36 rounded-2xl border px-4 py-2 ${empty ? "border-red-500/40 bg-red-500/5" : "border-border bg-background"}`}
+          title={bal ? `As of the last test, ${when(p.lastTest!.at)}` : undefined}
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">API balance</p>
+          {bal ? (
+            <>
+              <p className={`text-xl font-bold leading-tight tabular-nums ${empty ? "text-red-500" : ""}`}>{formatBalance(bal)}</p>
+              <p className={`text-[11px] ${empty ? "text-red-500" : "text-muted"}`}>{empty ? "Empty, top up" : `as of ${when(p.lastTest!.at)}`}</p>
+            </>
+          ) : (
+            <>
+              <p className="text-xl font-bold leading-tight text-muted">-</p>
+              <p className="text-[11px] text-muted">Press Test to check</p>
+            </>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
