@@ -1,18 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { PlayIcon } from "@hugeicons/core-free-icons";
 import TutorialModal from "@/components/tutorials/tutorial-modal";
 import { TUTORIAL_SERVICES, serviceLabel, thumbUrl, type TutorialService } from "@/lib/tutorials";
 import { useTutorials } from "@/lib/use-tutorials";
 import { Container, SectionHeading } from "./section";
+import { TUTORIAL_TAB_EVENT } from "./watch-tutorial-link";
 
 /** Video how-tos added by the admin, tabbed by service. Hidden until at least one video exists. */
 export default function TutorialsSection() {
   const { items } = useTutorials();
   const [picked, setPicked] = useState<TutorialService | null>(null);
   const [playing, setPlaying] = useState<number | null>(null);
+
+  // A card's "Watch tutorial" button asks us to show that service's videos.
+  useEffect(() => {
+    const onTab = (e: Event) => setPicked((e as CustomEvent<TutorialService>).detail);
+    window.addEventListener(TUTORIAL_TAB_EVENT, onTab);
+    return () => window.removeEventListener(TUTORIAL_TAB_EVENT, onTab);
+  }, []);
 
   const available = TUTORIAL_SERVICES.filter((s) => items.some((t) => t.service === s));
   if (available.length === 0) return null;

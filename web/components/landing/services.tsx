@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon, RocketIcon, SmartPhone01Icon, UserMultiple02Icon } from "@hugeicons/core-free-icons";
-import TutorialsButton from "@/components/tutorials/tutorials-button";
 import type { TutorialService } from "@/lib/tutorials";
 import Reveal from "./reveal";
 import { Checklist, Container, SectionHeading } from "./section";
@@ -95,7 +94,6 @@ export default function Services() {
                       {s.cta}
                       <HugeiconsIcon icon={ArrowRight01Icon} size={16} className="transition-transform group-hover:translate-x-1" />
                     </Link>
-                    <TutorialsButton service={s.tutorial} label={s.howTo} className="relative z-10 !px-3 !py-1.5 !text-xs" />
                   </div>
                 </div>
               </div>

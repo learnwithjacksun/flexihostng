@@ -5,8 +5,10 @@ import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { CredentialsCard, GrowthCard, ToastChip } from "./illustrations/cards";
 import Float from "./illustrations/float";
 import OrderCardMock from "./illustrations/order-card-mock";
+import type { TutorialService } from "@/lib/tutorials";
 import Reveal from "./reveal";
 import { Checklist, Container, Eyebrow } from "./section";
+import WatchTutorialLink from "./watch-tutorial-link";
 
 function Row({
   eyebrow,
@@ -15,6 +17,7 @@ function Row({
   points,
   href,
   cta,
+  tutorial,
   visual,
   flip = false,
 }: {
@@ -24,6 +27,7 @@ function Row({
   points: string[];
   href: string;
   cta: string;
+  tutorial: TutorialService;
   visual: React.ReactNode;
   flip?: boolean;
 }) {
@@ -36,13 +40,16 @@ function Row({
         <div className="mt-7">
           <Checklist items={points} />
         </div>
-        <Link
-          href={href}
-          className="group mt-8 inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-ink-foreground transition hover:opacity-90"
-        >
-          {cta}
-          <HugeiconsIcon icon={ArrowRight01Icon} size={18} className="transition-transform group-hover:translate-x-0.5" />
-        </Link>
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <Link
+            href={href}
+            className="group inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-ink-foreground transition hover:opacity-90"
+          >
+            {cta}
+            <HugeiconsIcon icon={ArrowRight01Icon} size={18} className="transition-transform group-hover:translate-x-0.5" />
+          </Link>
+          <WatchTutorialLink service={tutorial} size="lg" />
+        </div>
       </Reveal>
       <Reveal delay={0.1} className={flip ? "lg:order-1" : ""}>
         {visual}
@@ -79,6 +86,7 @@ export default function Spotlights() {
           ]}
           href="/numbers"
           cta="Get a number"
+          tutorial="numbers"
           visual={
             <div className="relative flex justify-center overflow-hidden rounded-[32px] bg-lavender px-6 py-14 sm:px-12">
               <div className="absolute -right-16 -top-16 size-64 rounded-full bg-brand/20 blur-3xl" aria-hidden />
@@ -109,6 +117,7 @@ export default function Spotlights() {
           ]}
           href="/boosting"
           cta="Start boosting"
+          tutorial="boosting"
           visual={
             <PhotoVisual src="/landing/boosting-creator.jpg" alt="A creator recording a video with a phone and ring light">
               <Float className="absolute -bottom-2 left-4 sm:-bottom-8 sm:-left-8" distance={8}>
@@ -130,6 +139,7 @@ export default function Spotlights() {
           ]}
           href="/accounts"
           cta="Browse accounts"
+          tutorial="accounts"
           visual={
             <PhotoVisual src="/landing/accounts-phone.jpg" alt="A young professional checking her phone outdoors">
               <Float className="absolute -bottom-2 right-4 sm:-bottom-8 sm:-right-8" distance={8} delay={0.6}>
