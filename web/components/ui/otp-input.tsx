@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * 5-box code input used by the sign-in OTP, the admin passcode and the passcode settings.
+ * 5-box code input used by the sign-in OTP and the admin access code.
  * Controlled: `value` is a string of digits (max `length`). Supports auto-advance, backspace,
  * paste / autofill of the whole code and an `onComplete` callback when the last digit lands.
  */

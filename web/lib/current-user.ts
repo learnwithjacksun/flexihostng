@@ -29,7 +29,7 @@ export async function requireUser() {
   return user;
 }
 
-/** Admin role only (no passcode). Used by the unlock endpoints themselves. */
+/** Admin role only (no emailed code). Used by the unlock endpoints themselves. */
 export async function requireAdminRole() {
   const user = await requireUser();
   // Admin needs a browser session: the bot key can never reach admin routes.
@@ -37,11 +37,11 @@ export async function requireAdminRole() {
   return user;
 }
 
-/** Admin role AND an unlocked admin session (passcode entered). Use for every admin API. */
+/** Admin role AND an unlocked admin session (emailed code entered). Use for every admin API. */
 export async function requireAdmin() {
   const user = await requireAdminRole();
   if (!(await isUnlocked(String(user._id)))) {
-    throw Response.json({ error: "Enter your admin passcode to continue", code: "admin_locked" }, { status: 403 });
+    throw Response.json({ error: "Enter the code we emailed you to continue", code: "admin_locked" }, { status: 403 });
   }
   return user;
 }

@@ -34,7 +34,11 @@ export default function Hero() {
             wallet, instant delivery and automatic refunds.
           </p>
           <div className="mt-9 flex flex-wrap justify-center gap-3 sm:justify-start">
-            <GetStartedButton className="bg-white text-brand-ink hover:bg-lavender" />
+            <GetStartedButton
+              className="bg-white text-brand-ink hover:bg-lavender"
+              signedOutLabel="Claim your free gift"
+              signedInLabel="Get a foreign number"
+            />
             <GetStartedButton
               signedOutLabel="Fund my account"
               signedInLabel="Fund my account"
