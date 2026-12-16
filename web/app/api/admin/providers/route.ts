@@ -3,15 +3,31 @@ import { encrypt } from "@/lib/crypto";
 import { logAudit } from "@/lib/audit";
 import { handleAuthError, requireAdmin } from "@/lib/current-user";
 import { hintOf } from "@/lib/secret";
+import { describeRate } from "@/lib/fx";
 import { connectDB } from "@/lib/mongodb";
 import { providerBody, providerView } from "@/lib/provider-schema";
 import { Provider } from "@/models/provider";
+import { SmmService } from "@/models/smm-service";
 
 export async function GET() {
   try {
     await requireAdmin();
+    await connectDB();
     const list = await Provider.find().sort({ createdAt: -1 });
-    return Response.json({ items: list.map(providerView) });
+    const items = list.map(providerView);
+    const [counts, rates] = await Promise.all([
+      SmmService.aggregate<{ _id: unknown; n: number }>([
+        { $match: { enabled: true } },
+        { $group: { _id: "$providerId", n: { $sum: 1 } } },
+      ]),
+      Promise.all([...new Set(items.map((p) => p.currency))].map(describeRate)),
+    ]);
+    const enabled = new Map(counts.map((c) => [String(c._id), c.n]));
+    return Response.json({
+      items: items.map((p) => ({ ...p, servicesEnabled: p.kind === "smm" ? (enabled.get(p.id) ?? 0) : null })),
+      /** How each currency in use is converted to naira right now. */
+      rates: Object.fromEntries(rates.map((r) => [r.currency, r])),
+    });
   } catch (err) {
     return handleAuthError(err);
   }

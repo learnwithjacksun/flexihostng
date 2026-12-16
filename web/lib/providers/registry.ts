@@ -1,4 +1,5 @@
 import { decrypt } from "@/lib/crypto";
+import { effectiveCurrency, ngnPerUnit } from "@/lib/fx";
 import { connectDB } from "@/lib/mongodb";
 import { OrderError } from "@/lib/orders/errors";
 import { Provider, type ProviderDoc } from "@/models/provider";
@@ -17,7 +18,6 @@ export function configOf(p: ProviderLike): ProviderConfig {
     apiKey: decrypt(p.apiKeyEnc),
     markupPercent: p.markupPercent ?? 0,
     fixedMarkupKobo: p.fixedMarkupKobo ?? 0,
-    currencyRate: p.currencyRate ?? 1,
   };
 }
 
@@ -33,13 +33,25 @@ export async function activeProvider(kind: "numbers" | "accounts") {
   return p;
 }
 
+/** NGN per 1 unit of the provider's pricing currency, or null when no usable rate exists. */
+export const providerRate = (p: { currency?: string | null; currencyRate?: number | null }) => ngnPerUnit(effectiveCurrency(p));
+
+/** Like providerRate, but a provider without a usable rate can't sell anything: never price with a guess. */
+export async function requireRate(p: { currency?: string | null; currencyRate?: number | null }) {
+  const rate = await providerRate(p);
+  if (!rate) throw new OrderError("service_unavailable", "This service is not available right now", 503);
+  return rate;
+}
+
 /**
- * Price with markup applied, in kobo (input is provider currency amount): the % markup
- * first, then the flat fixed markup on top (per number / per account / per 1000 for SMM).
+ * Price with markup applied, in kobo. `providerAmount` is in the provider's currency and
+ * `ngnRate` is NGN per 1 unit of it (from providerRate). The % markup first, then the flat
+ * fixed markup on top (per number / per account / per 1000 for SMM).
  */
 export const withMarkupKobo = (
   providerAmount: number,
-  p: { markupPercent?: number | null; currencyRate?: number | null; fixedMarkupKobo?: number | null },
+  p: { markupPercent?: number | null; fixedMarkupKobo?: number | null },
+  ngnRate: number,
 ) =>
-  Math.ceil(providerAmount * (p.currencyRate ?? 1) * (1 + (p.markupPercent ?? 0) / 100) * 100) +
+  Math.ceil(providerAmount * ngnRate * (1 + (p.markupPercent ?? 0) / 100) * 100) +
   Math.max(0, Math.round(p.fixedMarkupKobo ?? 0));

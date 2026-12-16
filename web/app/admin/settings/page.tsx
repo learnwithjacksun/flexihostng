@@ -51,6 +51,97 @@ function ApiSettingsForm({ initial, onSaved }: { initial: ApiSettings; onSaved: 
   );
 }
 
+type FxRow = {
+  currency: string;
+  mode: "manual" | "live";
+  manualRate: number | null;
+  liveRate: number | null;
+  liveUpdatedAt: string | null;
+  /** The rate in use right now (null: none, so that currency's items are hidden). */
+  rate: number | null;
+  providers: string[];
+};
+
+const naira = (n: number) => `₦${n.toLocaleString("en-NG", { maximumFractionDigits: 2 })}`;
+
+/** NGN per 1 unit of each currency a provider prices in: a fixed rate, or the live market rate. */
+function ExchangeRatesCard() {
+  const queryClient = useQueryClient();
+  const { data } = useQuery({ queryKey: ["admin-fx"], queryFn: () => api<{ items: FxRow[] }>("/api/admin/settings/fx") });
+  return (
+    <Card className="mt-5">
+      <p className="text-lg font-bold">Exchange rates</p>
+      <p className="mt-1 text-sm text-muted">
+        Providers that price in another currency (most SMM panels use USD) are converted to naira with these rates, before your markup.
+        They apply everywhere: the website, both bots and the developer API. The live rate comes from open.er-api.com and updates daily.
+      </p>
+      <div className="mt-5 space-y-4">
+        {!data && <p className="text-sm text-muted">Loading…</p>}
+        {data?.items.map((r) => (
+          <FxRowForm key={`${r.currency}-${r.mode}-${r.manualRate}`} row={r} onSaved={() => queryClient.invalidateQueries({ queryKey: ["admin-fx"] })} />
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function FxRowForm({ row, onSaved }: { row: FxRow; onSaved: () => void }) {
+  const [live, setLive] = useState(row.mode === "live");
+  const [rate, setRate] = useState(row.manualRate ? String(row.manualRate) : "");
+  const n = Number(rate);
+  const rateValid = rate !== "" && Number.isFinite(n) && n > 0 && n <= 10_000_000;
+  const changed = live !== (row.mode === "live") || (rateValid && n !== row.manualRate);
+  const save = useMutation({
+    mutationFn: () =>
+      api("/api/admin/settings/fx", { rates: { [row.currency]: { mode: live ? "live" : "manual", ...(rateValid ? { rate: n } : {}) } } }, "PATCH"),
+    onSuccess: () => {
+      toast.success(`${row.currency} rate saved`);
+      onSaved();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <div className="rounded-2xl border border-border p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="font-bold">
+          1 {row.currency} = {row.rate ? naira(row.rate) : <span className="text-red-500">no rate</span>}
+          <span className="ml-2 text-xs font-normal text-muted">{row.mode === "live" ? "live" : "manual"}</span>
+        </p>
+        <p className="text-xs text-muted">{row.providers.length ? `Used by ${row.providers.join(", ")}` : "Not used by any provider yet"}</p>
+      </div>
+      {!row.rate && <p className="mt-1 text-xs text-red-500">Items from providers in {row.currency} are hidden until a rate is available.</p>}
+      <div className="mt-4 space-y-3">
+        <Toggle on={live} onChange={setLive} label={live ? "Use the live market rate" : "Use my fixed rate"} />
+        <p className="text-xs text-muted">
+          Live rate now: {row.liveRate ? `${naira(row.liveRate)}${row.liveUpdatedAt ? ` (updated ${new Date(row.liveUpdatedAt).toLocaleDateString("en-NG")})` : ""}` : "unavailable"}
+          {live && " · If the live rate is unavailable, your fixed rate is used."}
+        </p>
+        <div>
+          <label htmlFor={`fx-${row.currency}`} className="mb-2 block text-sm font-medium">
+            Fixed rate (₦ per 1 {row.currency}){live && " (fallback)"}
+          </label>
+          <input
+            id={`fx-${row.currency}`}
+            inputMode="decimal"
+            value={rate}
+            onChange={(e) => setRate(e.target.value.replace(/[^\d.]/g, ""))}
+            className={`${inputCls} max-w-40`}
+          />
+          {!live && !rateValid && <p className="mt-1 px-1 text-xs text-red-500">Enter a rate above 0.</p>}
+        </div>
+        <button
+          type="button"
+          disabled={!changed || (!live && !rateValid) || save.isPending}
+          onClick={() => save.mutate()}
+          className={smallBtn}
+        >
+          {save.isPending ? "Saving…" : `Save ${row.currency} rate`}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 type BonusSettings = { amountNaira: number };
 
 /** Wallet credit every new account starts with. 0 switches the sign-up bonus off. */
@@ -117,6 +208,7 @@ export default function AdminSettings() {
         </button>
       </Card>
 
+      <ExchangeRatesCard />
       <SignupBonusCard />
       <ApiSettingsCard />
     </div>

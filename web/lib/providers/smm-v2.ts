@@ -35,6 +35,7 @@ export function smmV2(cfg: ProviderConfig): SmmClient {
           rate: Number(s.rate),
           min: Number(s.min) || 1,
           max: Number(s.max) || 1,
+          ...(s.type ? { type: String(s.type) } : {}),
         }),
       );
     },

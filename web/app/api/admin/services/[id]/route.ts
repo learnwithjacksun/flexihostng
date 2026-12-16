@@ -2,6 +2,7 @@ import { z } from "zod";
 import { jsonError } from "@/lib/api";
 import { handleAuthError, requireAdmin } from "@/lib/current-user";
 import { connectDB } from "@/lib/mongodb";
+import { smmTypeSupported } from "@/lib/smm-pricing";
 import { SmmService } from "@/models/smm-service";
 
 const body = z.object({
@@ -19,6 +20,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (!parsed.success) return jsonError("Invalid request");
     await connectDB();
     const { id } = await params;
+    if (parsed.data.enabled) {
+      const current = await SmmService.findById(id, { type: 1 }).lean().catch(() => null);
+      if (current && !smmTypeSupported(current.type)) {
+        return jsonError(`"${current.type}" services need details our order form doesn't collect, so they can't be sold`);
+      }
+    }
     const update: Record<string, unknown> = {};
     if (parsed.data.enabled !== undefined) update.enabled = parsed.data.enabled;
     if (parsed.data.priceOverrideNaira !== undefined) {

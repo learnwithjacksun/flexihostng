@@ -4,9 +4,9 @@ import { encrypt } from "@/lib/crypto";
 import { connectDB } from "@/lib/mongodb";
 import { NUMBER_TTL_MS } from "@/lib/numbers";
 import { numberNames } from "@/lib/numbers-catalog";
-import { accountsClient, activeProvider, numbersClient, smmClient, withMarkupKobo } from "@/lib/providers/registry";
+import { accountsClient, activeProvider, numbersClient, requireRate, smmClient, withMarkupKobo } from "@/lib/providers/registry";
 import { ProviderError } from "@/lib/providers/types";
-import { smmPriceKobo } from "@/lib/smm-pricing";
+import { smmPriceKobo, smmTypeSupported } from "@/lib/smm-pricing";
 import { InsufficientBalance, debitForOrder, refundOrder } from "@/lib/wallet";
 import { emitOrderEvent } from "@/lib/webhooks";
 import { Order, type OrderDoc } from "@/models/order";
@@ -137,6 +137,7 @@ export async function buyNumber(
   }
 
   const provider = await activeProvider("numbers");
+  const rate = await requireRate(provider);
   const client = numbersClient(provider);
 
   // Price comes from the provider, never from the caller.
@@ -146,7 +147,7 @@ export async function buyNumber(
     if (!quote.cost || quote.count <= 0) {
       throw new OrderError("not_available", "No numbers are available for that selection right now", 400);
     }
-    price = withMarkupKobo(quote.cost, provider);
+    price = withMarkupKobo(quote.cost, provider, rate);
   } catch (err) {
     if (err instanceof OrderError) throw err;
     throw new OrderError("provider_error", err instanceof ProviderError ? err.message : "Could not get the price", 502);
@@ -180,6 +181,24 @@ export async function buyNumber(
 
 // ---- Social media boosting ----
 
+/**
+ * What the customer sees when the panel rejects a boost (they're refunded either way).
+ * The panel's own text stays on order.error for the admin; customers never learn our panel balance.
+ */
+export function boostFailedMessage(panelMessage: string) {
+  const m = panelMessage.toLowerCase();
+  if (m.includes("active order") && m.includes("link")) {
+    return "You already have an order running for this link. Try again when it's done. You have been refunded.";
+  }
+  if (/not.?enough.?funds|insufficient|low balance|not enough balance/.test(m)) {
+    return "This service is temporarily unavailable. You have been refunded.";
+  }
+  if (/incorrect service|service.*(not found|disabled|unavailable)/.test(m)) {
+    return "This service is no longer available. You have been refunded.";
+  }
+  return `Order failed: ${panelMessage}. You have been refunded.`;
+}
+
 export async function buyBoost(
   user: UserLike,
   input: { serviceId: string; link: string; quantity: number },
@@ -194,7 +213,9 @@ export async function buyBoost(
 
   const service = await SmmService.findById(serviceId).catch(() => null);
   const provider = service && (await Provider.findOne({ _id: service.providerId, active: true, kind: "smm" }));
-  if (!service || !service.enabled || !provider) throw new OrderError("not_available", "That service is not available", 404);
+  if (!service || !service.enabled || !provider || !smmTypeSupported(service.type)) {
+    throw new OrderError("not_available", "That service is not available", 404);
+  }
   if (quantity < service.min || quantity > service.max) {
     throw new OrderError(
       "invalid_request",
@@ -203,7 +224,8 @@ export async function buyBoost(
     );
   }
 
-  const price = smmPriceKobo(service, provider, quantity); // never trust a client price
+  const rate = await requireRate(provider);
+  const price = smmPriceKobo(service, provider, rate, quantity); // never trust a client price
   return placeOrder(
     user,
     ctx,
@@ -224,7 +246,7 @@ export async function buyBoost(
     },
     {
       review: "We couldn't confirm your order. Our team will review it shortly.",
-      failed: (m) => `Order failed: ${m}. You have been refunded.`,
+      failed: boostFailedMessage,
       fallback: "Order failed",
     },
   );
@@ -245,6 +267,7 @@ export async function buyAccounts(
   }
 
   const provider = await activeProvider("accounts");
+  const rate = await requireRate(provider);
   const client = accountsClient(provider);
 
   // Authoritative price and stock come from the provider, not the caller.
@@ -255,7 +278,7 @@ export async function buyAccounts(
     throw new OrderError("provider_error", err instanceof ProviderError ? err.message : "Could not load that listing", 502);
   }
   if (listing.stock < quantity) throw new OrderError("not_available", `Only ${listing.stock} in stock`, 400);
-  const price = withMarkupKobo(listing.priceNgn, provider) * quantity;
+  const price = withMarkupKobo(listing.priceNgn, provider, rate) * quantity;
 
   return placeOrder(
     user,

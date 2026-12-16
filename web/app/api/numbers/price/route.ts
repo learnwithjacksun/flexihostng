@@ -1,5 +1,5 @@
 import { jsonError } from "@/lib/api";
-import { activeProvider, numbersClient, withMarkupKobo } from "@/lib/providers/registry";
+import { activeProvider, numbersClient, requireRate, withMarkupKobo } from "@/lib/providers/registry";
 import { OrderError } from "@/lib/orders/errors";
 import { ProviderError } from "@/lib/providers/types";
 
@@ -11,8 +11,9 @@ export async function GET(request: Request) {
 
   try {
     const provider = await activeProvider("numbers");
+    const rate = await requireRate(provider);
     const { cost, count } = await numbersClient(provider).price(service, country);
-    return Response.json({ price: withMarkupKobo(cost, provider), count });
+    return Response.json({ price: withMarkupKobo(cost, provider, rate), count });
   } catch (err) {
     if (err instanceof OrderError) return err.toResponse();
     return jsonError(err instanceof ProviderError ? err.message : "Could not get the price", 502);

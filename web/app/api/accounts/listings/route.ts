@@ -1,5 +1,5 @@
 import { jsonError } from "@/lib/api";
-import { accountsClient, activeProvider, withMarkupKobo } from "@/lib/providers/registry";
+import { accountsClient, activeProvider, requireRate, withMarkupKobo } from "@/lib/providers/registry";
 import { OrderError } from "@/lib/orders/errors";
 import { ProviderError } from "@/lib/providers/types";
 
@@ -8,6 +8,7 @@ export async function GET(request: Request) {
   const sp = new URL(request.url).searchParams;
   try {
     const provider = await activeProvider("accounts");
+    const rate = await requireRate(provider);
     const client = accountsClient(provider);
     const [listings, categories] = await Promise.all([
       client.listings({
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
         title: l.title,
         stock: l.stock,
         description: l.description ?? null,
-        price: withMarkupKobo(l.priceNgn, provider),
+        price: withMarkupKobo(l.priceNgn, provider, rate),
       })),
     });
   } catch (err) {

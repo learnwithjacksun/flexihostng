@@ -1,8 +1,7 @@
 import { apiRoute, json } from "@/lib/api-v1";
 import { detectBrand } from "@/lib/brands";
 import { connectDB } from "@/lib/mongodb";
-import { per1000Kobo } from "@/lib/smm-pricing";
-import { Provider } from "@/models/provider";
+import { per1000Kobo, pricedSmmProviders, smmTypeSupported } from "@/lib/smm-pricing";
 import { SmmService } from "@/models/smm-service";
 
 /** GET /api/v1/boosting/services?category=&search= */
@@ -12,10 +11,9 @@ export const GET = apiRoute(async (request) => {
   const search = sp.get("search")?.trim().toLowerCase();
 
   await connectDB();
-  const providers = await Provider.find({ kind: "smm", active: true });
-  const byId = new Map(providers.map((p) => [String(p._id), p]));
+  const byId = await pricedSmmProviders();
   const services = await SmmService.find({
-    providerId: { $in: providers.map((p) => p._id) },
+    providerId: { $in: [...byId.values()].map((x) => x.provider._id) },
     enabled: true,
     ...(category ? { category } : {}),
   })
@@ -24,15 +22,15 @@ export const GET = apiRoute(async (request) => {
 
   const data = [];
   for (const s of services) {
-    const p = byId.get(String(s.providerId));
-    if (!p) continue;
+    const priced = byId.get(String(s.providerId));
+    if (!priced || !smmTypeSupported(s.type)) continue;
     if (search && !`${s.name} ${s.category}`.toLowerCase().includes(search)) continue;
     data.push({
       id: String(s._id),
       name: s.name,
       category: s.category,
       platform: (detectBrand(s.category) ?? detectBrand(s.name))?.key ?? null,
-      price_per_1000_kobo: per1000Kobo(s, p),
+      price_per_1000_kobo: per1000Kobo(s, priced.provider, priced.rate),
       currency: "NGN",
       min: s.min,
       max: s.max,

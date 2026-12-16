@@ -9,6 +9,8 @@ const smmServiceSchema = new mongoose.Schema(
     rate: { type: Number, required: true }, // provider currency per 1000
     min: { type: Number, default: 1 },
     max: { type: Number, default: 1 },
+    /** The panel's service type ("Default", "Custom Comments", "Package"…). Only "Default" can be sold (smmTypeSupported). */
+    type: { type: String },
     enabled: { type: Boolean, default: true },
     /** Final NGN price per 1000 (kobo). When set it replaces rate x currency x markup. */
     priceOverrideKobo: { type: Number, min: 0 },

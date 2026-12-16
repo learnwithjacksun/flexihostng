@@ -14,7 +14,6 @@ export type ProviderConfig = {
   apiKey: string;
   markupPercent: number;
   fixedMarkupKobo: number;
-  currencyRate: number;
 };
 
 // ---- SMM boosting ----
@@ -25,6 +24,8 @@ export type ExternalSmmService = {
   rate: number; // provider currency per 1000
   min: number;
   max: number;
+  /** The panel's service type ("Default", "Custom Comments", "Package"…), when it reports one. */
+  type?: string;
 };
 
 export interface SmmClient {

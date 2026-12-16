@@ -2,7 +2,8 @@ import { z } from "zod";
 import { jsonError } from "@/lib/api";
 import { handleAuthError, requireAdmin } from "@/lib/current-user";
 import { connectDB } from "@/lib/mongodb";
-import { per1000Kobo } from "@/lib/smm-pricing";
+import { providerRate } from "@/lib/providers/registry";
+import { per1000Kobo, smmTypeSupported } from "@/lib/smm-pricing";
 import { Provider } from "@/models/provider";
 import { SmmService } from "@/models/smm-service";
 
@@ -29,10 +30,12 @@ export async function GET(request: Request) {
       Provider.find({ kind: "smm" }),
     ]);
     const byId = new Map(providers.map((p) => [String(p._id), p]));
+    const rates = new Map(await Promise.all(providers.map(async (p) => [String(p._id), await providerRate(p)] as const)));
 
     return Response.json({
       items: items.map((s) => {
         const p = byId.get(String(s.providerId));
+        const rate = rates.get(String(s.providerId));
         return {
           id: String(s._id),
           name: s.name,
@@ -42,10 +45,14 @@ export async function GET(request: Request) {
           min: s.min,
           max: s.max,
           enabled: s.enabled,
+          type: s.type ?? null,
+          /** False for panel types our order form can't send (custom comments, packages…): never sold. */
+          supported: smmTypeSupported(s.type),
           priceOverrideKobo: s.priceOverrideKobo ?? null,
           fixedMarkupKobo: s.fixedMarkupKobo ?? null,
           providerFixedMarkupKobo: p?.fixedMarkupKobo ?? 0,
-          per1000: p ? per1000Kobo(s, p) : 0,
+          /** Null when the provider has no usable exchange rate (its services are hidden from customers). */
+          per1000: p && rate ? per1000Kobo(s, p, rate) : null,
         };
       }),
       categories: categories.sort(),
@@ -74,7 +81,12 @@ export async function PATCH(request: Request) {
     if (!parsed.success) return jsonError("Invalid request");
     await connectDB();
     const { category, provider, enabled } = parsed.data;
-    const r = await SmmService.updateMany({ category, ...(provider ? { providerId: provider } : {}) }, { enabled });
+    // Service types the order form can't send are never enabled.
+    const onlySupported = enabled ? { $or: [{ type: { $exists: false } }, { type: null }, { type: /^\s*default\s*$/i }] } : {};
+    const r = await SmmService.updateMany(
+      { category, ...(provider ? { providerId: provider } : {}), ...onlySupported },
+      { enabled },
+    );
     return Response.json({ ok: true, modified: r.modifiedCount });
   } catch (err) {
     return handleAuthError(err);

@@ -14,7 +14,13 @@ const providerSchema = new mongoose.Schema(
     markupPercent: { type: Number, default: 20, min: 0 },
     /** Flat markup in kobo added after the % markup: per number, per account, or per 1000 for SMM. */
     fixedMarkupKobo: { type: Number, default: 0, min: 0 },
-    /** NGN per 1 unit of the provider's currency (e.g. USD panels). 1 = already NGN. */
+    /**
+     * ISO code of the currency the provider's API prices in (NGN, USD, VND…). Its NGN rate comes from
+     * the admin's exchange-rate settings (lib/fx.ts). No schema default on purpose: older records without
+     * it are resolved by effectiveCurrency() from their legacy currencyRate.
+     */
+    currency: { type: String, uppercase: true, trim: true, match: /^[A-Z]{3}$/ },
+    /** Legacy (before `currency`): NGN per 1 unit. Only read to work out the currency of older records. */
     currencyRate: { type: Number, default: 1, min: 0 },
     active: { type: Boolean, default: true },
   },

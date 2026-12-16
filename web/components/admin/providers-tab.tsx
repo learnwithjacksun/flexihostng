@@ -17,6 +17,7 @@ import {
 import { Badge, Card, smallBtn, when } from "@/components/admin/ui";
 import Select from "@/components/ui/select";
 import { api } from "@/lib/api-client";
+import { CURRENCY_CHOICES, CURRENCY_RE } from "@/lib/currency";
 import { adapterForKind, buildUrl, kindMeta, presets, type Kind, type Preset } from "@/lib/provider-presets";
 
 type P = {
@@ -27,7 +28,10 @@ type P = {
   baseUrl: string;
   markupPercent: number;
   fixedMarkupKobo: number;
-  currencyRate: number;
+  /** The currency the provider's API prices in. */
+  currency: string;
+  /** SMM only: services currently for sale. */
+  servicesEnabled: number | null;
   active: boolean;
   keyHint: string | null;
   lastTest: { ok: boolean; at: string; message: string; balance?: number; currency?: string | null } | null;
@@ -67,12 +71,79 @@ function Label({ children, hint }: { children: React.ReactNode; hint?: string })
   );
 }
 
+/* ------------------------------ Pricing currency ------------------------------ */
+
+type FxRow = { currency: string; mode: "manual" | "live"; rate: number | null; liveUpdatedAt: string | null };
+
+const OTHER = "OTHER";
+
+/** The currency a provider's API prices in: a common one, or any ISO code. */
+function CurrencyPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const common = (CURRENCY_CHOICES as readonly string[]).includes(value);
+  const [other, setOther] = useState(!common);
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Select
+        size="lg"
+        className="min-w-40 flex-1"
+        aria-label="API pricing currency"
+        value={other ? OTHER : value}
+        onChange={(v) => {
+          if (v === OTHER) {
+            setOther(true);
+            onChange("");
+          } else {
+            setOther(false);
+            onChange(v);
+          }
+        }}
+        options={[...CURRENCY_CHOICES.map((c) => ({ value: c, label: c === "NGN" ? "NGN (naira)" : c })), { value: OTHER, label: "Other (type the code)" }]}
+      />
+      {other && (
+        <input
+          className={`${field} !w-28`}
+          maxLength={3}
+          aria-label="Currency code"
+          placeholder="e.g. AED"
+          value={value}
+          onChange={(e) => onChange(e.target.value.toUpperCase().replace(/[^A-Z]/g, ""))}
+        />
+      )}
+    </div>
+  );
+}
+
+/** "1 USD = ₦1,500 (manual)": how this currency is converted right now. */
+function RateLine({ currency }: { currency: string }) {
+  const { data } = useQuery({ queryKey: ["admin-fx"], queryFn: () => api<{ items: FxRow[] }>("/api/admin/settings/fx") });
+  if (currency === "NGN") return <p className="mt-1.5 px-2 text-xs text-muted">Prices are already in naira: no conversion.</p>;
+  if (!CURRENCY_RE.test(currency)) return null;
+  const row = data?.items.find((r) => r.currency === currency);
+  if (!data) return <p className="mt-1.5 px-2 text-xs text-muted">Loading the exchange rate…</p>;
+  if (!row) {
+    return <p className="mt-1.5 px-2 text-xs text-muted">Uses the live {currency} rate. Change it in Settings → Exchange rates.</p>;
+  }
+  if (!row.rate) {
+    return (
+      <p className="mt-1.5 px-2 text-xs text-red-500">
+        No {currency} rate available, so this provider&apos;s items are hidden. Set one in Settings → Exchange rates.
+      </p>
+    );
+  }
+  return (
+    <p className="mt-1.5 px-2 text-xs text-muted">
+      1 {currency} = <b className="text-foreground">₦{row.rate.toLocaleString("en-NG", { maximumFractionDigits: 2 })}</b> (
+      {row.mode === "live" ? "live rate" : "manual rate"}). Change it in Settings → Exchange rates.
+    </p>
+  );
+}
+
 /* ------------------------------ Add provider dialog ------------------------------ */
 
 function AddDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const [preset, setPreset] = useState<Preset | null>(null);
   const [kind, setKind] = useState<Kind>("smm");
-  const [form, setForm] = useState({ name: "", url: "", apiKey: "", markup: "20", fixed: "0", rate: "1" });
+  const [form, setForm] = useState({ name: "", url: "", apiKey: "", markup: "20", fixed: "0", currency: "NGN" });
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   useEffect(() => {
@@ -85,7 +156,8 @@ function AddDialog({ onClose, onDone }: { onClose: () => void; onDone: () => voi
   const adapter = preset?.pickKind ? adapterForKind[kind] : preset?.adapter;
   const needsUrl = !!preset && !preset.url;
   const finalUrl = preset ? buildUrl(preset, form.url) : "";
-  const valid = !!preset && form.name.trim() && form.apiKey.trim() && (!needsUrl || form.url.trim().length > 3);
+  const valid =
+    !!preset && form.name.trim() && form.apiKey.trim() && (!needsUrl || form.url.trim().length > 3) && CURRENCY_RE.test(form.currency);
 
   const create = useMutation({
     mutationFn: () =>
@@ -97,7 +169,7 @@ function AddDialog({ onClose, onDone }: { onClose: () => void; onDone: () => voi
         apiKey: form.apiKey.trim(),
         markupPercent: Number(form.markup) || 0,
         fixedMarkupKobo: nairaToKobo(form.fixed),
-        currencyRate: Number(form.rate) || 1,
+        currency: form.currency,
       }),
     onSuccess: async (r) => {
       toast.success("Provider added. Testing the connection…");
@@ -148,7 +220,7 @@ function AddDialog({ onClose, onDone }: { onClose: () => void; onDone: () => voi
                 type="button"
                 onClick={() => {
                   setPreset(p);
-                  setForm((f) => ({ ...f, name: p.suggestedName }));
+                  setForm((f) => ({ ...f, name: p.suggestedName, currency: p.kind === "smm" && !p.pickKind ? "USD" : "NGN" }));
                 }}
                 className="flex items-start gap-3 rounded-2xl border border-border bg-surface p-4 text-left transition hover:border-brand"
               >
@@ -165,6 +237,14 @@ function AddDialog({ onClose, onDone }: { onClose: () => void; onDone: () => voi
         ) : (
           <div className="mt-5 space-y-4">
             {preset.hint && <p className="rounded-2xl bg-surface px-4 py-3 text-xs text-muted">{preset.hint}</p>}
+
+            <div>
+              <Label hint="The currency the provider's API shows its prices in. We convert them to naira with the rate below.">
+                API pricing currency
+              </Label>
+              <CurrencyPicker value={form.currency} onChange={(currency) => setForm((f) => ({ ...f, currency }))} />
+              <RateLine currency={form.currency} />
+            </div>
 
             {preset.pickKind && (
               <div>
@@ -212,12 +292,6 @@ function AddDialog({ onClose, onDone }: { onClose: () => void; onDone: () => voi
                 <Label hint={fixedHint[effKind]}>Fixed markup ₦</Label>
                 <input className={field} inputMode="decimal" value={form.fixed} onChange={set("fixed")} />
               </div>
-              {effKind === "smm" && (
-                <div>
-                  <Label hint="₦ per 1 unit of the panel's currency (1 if it already prices in naira).">Currency rate</Label>
-                  <input className={field} inputMode="decimal" value={form.rate} onChange={set("rate")} />
-                </div>
-              )}
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
@@ -247,7 +321,7 @@ function ProviderCard({ p, onChange }: { p: P; onChange: () => void }) {
   const [url, setUrl] = useState(p.baseUrl);
   const [markup, setMarkup] = useState(String(p.markupPercent));
   const [fixed, setFixed] = useState(String((p.fixedMarkupKobo ?? 0) / 100));
-  const [rate, setRate] = useState(String(p.currencyRate));
+  const [currency, setCurrency] = useState(p.currency);
   const [newKey, setNewKey] = useState("");
 
   const patch = useMutation({
@@ -266,9 +340,13 @@ function ProviderCard({ p, onChange }: { p: P; onChange: () => void }) {
     onError: (e: Error) => toast.error(e.message),
   });
   const sync = useMutation({
-    mutationFn: () => api<{ count: number }>(`/api/admin/providers/${p.id}/sync`, {}),
+    mutationFn: () => api<{ count: number; unsupported?: number; retired?: number }>(`/api/admin/providers/${p.id}/sync`, {}),
     onSuccess: (r) => {
-      toast.success(`Synced ${r.count} services`);
+      const notes = [
+        r.unsupported ? `${r.unsupported} kept off (need details the order form doesn't collect)` : "",
+        r.retired ? `${r.retired} switched off (no longer offered by the panel)` : "",
+      ].filter(Boolean);
+      toast.success(`Synced ${r.count} services${notes.length ? `. ${notes.join("; ")}.` : ""}`);
       onChange();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -300,7 +378,8 @@ function ProviderCard({ p, onChange }: { p: P; onChange: () => void }) {
           </div>
           <p className="mt-0.5 truncate text-xs text-muted">
             {host} · key {dots}
-            {p.keyHint ?? "saved"}
+            {p.keyHint ?? "saved"} · prices in {p.currency}
+            {p.servicesEnabled !== null && ` · ${p.servicesEnabled.toLocaleString()} services for sale`}
           </p>
           {p.lastTest ? (
             <p className={`mt-1 truncate text-xs ${p.lastTest.ok ? "text-green-600" : "text-red-500"}`}>
@@ -391,21 +470,20 @@ function ProviderCard({ p, onChange }: { p: P; onChange: () => void }) {
                   <Label hint={fixedHint[p.kind]}>Fixed markup ₦</Label>
                   <input className={field} inputMode="decimal" value={fixed} onChange={(e) => setFixed(e.target.value)} />
                 </div>
-                {p.kind === "smm" && (
-                  <div className="w-40">
-                    <Label>NGN rate</Label>
-                    <input className={field} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
-                  </div>
-                )}
+                <div className="min-w-48 flex-1">
+                  <Label>API pricing currency</Label>
+                  <CurrencyPicker value={currency} onChange={setCurrency} />
+                </div>
                 <button
                   type="button"
                   className={smallBtn}
-                  disabled={patch.isPending}
-                  onClick={() => patch.mutate({ markupPercent: Number(markup) || 0, fixedMarkupKobo: nairaToKobo(fixed), currencyRate: Number(rate) || 1 })}
+                  disabled={patch.isPending || !CURRENCY_RE.test(currency)}
+                  onClick={() => patch.mutate({ markupPercent: Number(markup) || 0, fixedMarkupKobo: nairaToKobo(fixed), currency })}
                 >
                   Save pricing
                 </button>
               </div>
+              <RateLine currency={currency} />
 
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-500/5 p-4">
                 <div>
@@ -435,7 +513,10 @@ export default function ProvidersTab() {
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
   const { data, isPending } = useQuery({ queryKey: ["admin-providers"], queryFn: () => api<{ items: P[] }>("/api/admin/providers") });
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["admin-providers"] });
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ["admin-providers"] });
+    queryClient.invalidateQueries({ queryKey: ["admin-fx"] });
+  };
 
   const items = data?.items ?? [];
   const active = items.filter((p) => p.active).length;
@@ -476,7 +557,7 @@ export default function ProvidersTab() {
             ) : (
               <div className="space-y-3">
                 {group.map((p) => (
-                  <ProviderCard key={`${p.id}-${p.keyHint}-${p.baseUrl}-${p.markupPercent}-${p.fixedMarkupKobo}-${p.currencyRate}`} p={p} onChange={refresh} />
+                  <ProviderCard key={`${p.id}-${p.keyHint}-${p.baseUrl}-${p.markupPercent}-${p.fixedMarkupKobo}-${p.currency}`} p={p} onChange={refresh} />
                 ))}
               </div>
             )}

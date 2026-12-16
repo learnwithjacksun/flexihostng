@@ -19,7 +19,12 @@ type S = {
   priceOverrideKobo: number | null;
   fixedMarkupKobo: number | null;
   providerFixedMarkupKobo: number;
-  per1000: number;
+  /** Null when the provider has no usable exchange rate (hidden from customers). */
+  per1000: number | null;
+  /** The panel's service type, when it reports one. */
+  type: string | null;
+  /** False for types the order form can't send (custom comments, packages…): can't be sold. */
+  supported: boolean;
 };
 type Resp = {
   items: S[];
@@ -102,7 +107,8 @@ function Toggle({ s, onSaved }: { s: S; onSaved: () => void }) {
       role="switch"
       aria-checked={s.enabled}
       aria-label={s.enabled ? "Disable service" : "Enable service"}
-      disabled={toggle.isPending}
+      disabled={toggle.isPending || (!s.enabled && !s.supported)}
+      title={!s.supported ? `"${s.type}" services need details the order form doesn't collect, so they can't be sold` : undefined}
       onClick={() => toggle.mutate(!s.enabled)}
       className={`relative h-6 w-11 rounded-full transition ${s.enabled ? "bg-green-500" : "bg-zinc-400/60"}`}
     >
@@ -146,6 +152,11 @@ export default function ServicesTable() {
           <p className="text-xs text-muted">
             {s.category} · {s.provider}
           </p>
+          {!s.supported && (
+            <p className="mt-0.5">
+              <Badge tone="gray">{s.type}: can&apos;t be sold</Badge>
+            </p>
+          )}
         </div>
       ),
     },
@@ -156,7 +167,7 @@ export default function ServicesTable() {
       align: "right",
       cell: (s) => (
         <span className="whitespace-nowrap">
-          <b>{formatNaira(s.per1000)}</b> {s.priceOverrideKobo != null && <Badge tone="amber">fixed</Badge>}
+          {s.per1000 === null ? <span className="text-xs text-red-500">No exchange rate</span> : <b>{formatNaira(s.per1000)}</b>} {s.priceOverrideKobo != null && <Badge tone="amber">fixed</Badge>}
         </span>
       ),
     },
@@ -168,7 +179,7 @@ export default function ServicesTable() {
   return (
     <div>
       <p className="mb-4 text-sm text-muted">
-        Switch on the services you want to sell. The automatic price is rate × currency × markup % + a fixed ₦ markup per 1,000 (set per provider, or here per service to replace the provider&apos;s). The override replaces the whole automatic price with a fixed naira price per 1,000. Sync services from the Service providers page first.
+        Switch on the services you want to sell. The automatic price is the panel&apos;s rate × the exchange rate for its currency (Settings → Exchange rates) × markup % + a fixed ₦ markup per 1,000 (set per provider, or here per service to replace the provider&apos;s). The override replaces the whole automatic price with a fixed naira price per 1,000. Sync services from the Service providers page first.
       </p>
       <FilterBar
         values={f}
