@@ -15,7 +15,7 @@ function isAdmin(req: IncomingMessage) {
 
 const page = (body: string, refresh = false) =>
   `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-  `${refresh ? '<meta http-equiv="refresh" content="20">' : ""}<title>Flexihost WhatsApp bot</title>` +
+  `${refresh ? '<meta http-equiv="refresh" content="5">' : ""}<title>Flexihost WhatsApp bot</title>` +
   `<style>body{font-family:system-ui,sans-serif;max-width:420px;margin:40px auto;padding:0 16px;text-align:center}svg{width:100%;height:auto}</style>` +
   `</head><body>${body}</body></html>`;
 
@@ -44,7 +44,7 @@ export function startServer() {
     const svg = await QRCode.toString(wa.qr, { type: "svg", margin: 2 });
     return end(
       200,
-      page(`<h2>Link the bot</h2><p>On the bot phone: WhatsApp → Linked devices → Link a device, then scan.</p>${svg}<p><small>Refreshes every 20 seconds.</small></p>`, true),
+      page(`<h2>Link the bot</h2><p>On the bot phone: WhatsApp → Linked devices → Link a device, then scan.</p>${svg}<p><small>Refreshes every 5 seconds, so this is always the current code.</small></p>`, true),
       "text/html",
     );
   });
