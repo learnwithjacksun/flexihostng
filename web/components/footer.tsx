@@ -42,6 +42,10 @@ export default function Footer() {
               { href: communityLinks.whatsapp, icon: WhatsappIcon, label: "WhatsApp", cls: "text-green-500" },
               { href: communityLinks.telegram, icon: TelegramIcon, label: "Telegram channel", cls: "text-sky-500" },
               { href: communityLinks.bot, icon: RobotIcon, label: "Telegram bot", cls: "text-brand" },
+              // Shown only once its link is configured.
+              ...(communityLinks.whatsappBot
+                ? [{ href: communityLinks.whatsappBot, icon: RobotIcon, label: "WhatsApp bot", cls: "text-green-500" }]
+                : []),
             ].map((s) => (
               <ExtLink
                 key={s.label}

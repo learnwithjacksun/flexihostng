@@ -28,6 +28,18 @@ const channels = [
     title: "Use the Telegram bot",
     text: "Order and check codes from a chat",
   },
+  // Shown only once its link is configured.
+  ...(communityLinks.whatsappBot
+    ? [
+        {
+          href: communityLinks.whatsappBot,
+          icon: RobotIcon,
+          tint: "text-green-500 bg-green-500/10",
+          title: "Use the WhatsApp bot",
+          text: "Order and check codes from WhatsApp",
+        },
+      ]
+    : []),
 ];
 
 export default function Contact() {

@@ -196,6 +196,12 @@ function MobileMenu() {
               <HugeiconsIcon icon={RobotIcon} size={20} />
               Telegram Bot
             </ExtLink>
+            {links.whatsappBot && (
+              <ExtLink href={links.whatsappBot} className={item}>
+                <HugeiconsIcon icon={RobotIcon} size={20} className="text-green-500" />
+                WhatsApp Bot
+              </ExtLink>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
