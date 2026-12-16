@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import QRCode from "qrcode";
 import wweb from "whatsapp-web.js";
 import { showMenu } from "./common.js";
 import { config } from "./config.js";
@@ -16,6 +17,24 @@ export const wa = {
   qr: "",
 };
 
+/**
+ * After a logout, LocalAuth deletes the login folder while Chrome still has files in it open.
+ * Windows refuses (EBUSY) and the error used to crash the bot. WhatsApp has already ended that
+ * login, so leftover files are harmless: carry on, and the library shows a new QR code.
+ */
+function safeLocalAuth(options: { clientId: string; dataPath: string }) {
+  const auth = new LocalAuth(options);
+  const logout = auth.logout.bind(auth);
+  auth.logout = async () => {
+    try {
+      await logout();
+    } catch (err) {
+      console.warn("[wa] logged out; some old login files are still in use and were left in place:", String(err).slice(0, 160));
+    }
+  };
+  return auth;
+}
+
 const CLIENT_ID = "flexihost";
 const dataPath = resolve(".wwebjs_auth");
 const store = config.sessionMongoUri ? new MongoSessionStore(config.sessionMongoUri, dataPath) : null;
@@ -23,7 +42,12 @@ const store = config.sessionMongoUri ? new MongoSessionStore(config.sessionMongo
 export const client = new Client({
   authStrategy: store
     ? new RemoteAuth({ store, clientId: CLIENT_ID, dataPath, backupSyncIntervalMs: 5 * 60_000 })
-    : new LocalAuth({ clientId: CLIENT_ID, dataPath }),
+    : safeLocalAuth({ clientId: CLIENT_ID, dataPath }),
+  // The library's default is 30 s. WhatsApp Web can take longer to load on a slow line or Render's free CPU.
+  authTimeoutMs: 120_000,
+  // The library's default claims Chrome 101 (2022), which WhatsApp Web no longer accepts: it never shows a QR code.
+  userAgent:
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
   puppeteer: {
     headless: true,
     executablePath: config.chromePath,
@@ -60,6 +84,12 @@ client.on("qr", (qr) => {
   wa.status = "qr";
   wa.qr = qr;
   console.log("[wa] waiting to be linked: open /qr and scan it with the bot phone");
+  // Locally, also print it in the terminal. Not on Render: it would fill the logs every 20 seconds.
+  if (process.env.NODE_ENV !== "production") {
+    QRCode.toString(qr, { type: "terminal", small: true })
+      .then((art) => console.log(art))
+      .catch(() => {});
+  }
 });
 
 client.on("authenticated", () => console.log("[wa] authenticated"));
