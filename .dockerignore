@@ -1,0 +1,6 @@
+# Only the root Dockerfile (the WhatsApp bot) builds from here: send just its files, never web/, bot/ or any .env.
+*
+!whatsapp-bot/package.json
+!whatsapp-bot/package-lock.json
+!whatsapp-bot/tsconfig.json
+!whatsapp-bot/src
