@@ -4,10 +4,17 @@ import { askEmail, showMenu } from "../common.js";
 import { config } from "../config.js";
 import { forget, resetStep, stateOf } from "../session.js";
 import { esc, naira, show } from "../ui.js";
+import { referralCodeIn } from "./referrals.js";
 
 export const auth = new Composer();
 
-auth.command(["start", "menu", "cancel"], showMenu);
+// t.me/<bot>?start=CODE arrives as "/start CODE": keep the code for sign-up.
+auth.command("start", async (ctx) => {
+  const code = referralCodeIn(typeof ctx.match === "string" ? ctx.match : "");
+  if (code) stateOf(ctx).ref = code;
+  await showMenu(ctx);
+});
+auth.command(["menu", "cancel"], showMenu);
 auth.callbackQuery("menu", showMenu);
 auth.callbackQuery("noop", () => {});
 auth.callbackQuery("login", askEmail);
@@ -33,6 +40,15 @@ auth.callbackQuery("logout", async (ctx) => {
 });
 
 export async function onEmail(ctx: Context, text: string) {
+  // "ref ABC1234" before the email: keep the code and ask for the email again.
+  if (!text.includes("@")) {
+    const code = /^\s*(my\s+)?ref/i.test(text) ? referralCodeIn(text) : null;
+    if (code) {
+      stateOf(ctx).ref = code;
+      await ctx.reply(`🎁 Referral code <b>${esc(code)}</b> saved. Now send your email address.`, { parse_mode: "HTML" });
+      return;
+    }
+  }
   const email = text.toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     await ctx.reply("That doesn't look like an email address. Try again.");
@@ -52,9 +68,15 @@ export async function onCode(ctx: Context, text: string) {
     await ctx.reply("Send the 5-digit code from your email, or /cancel.");
     return;
   }
-  const linked = await api<{ signupBonusKobo?: number }>("/api/bot/link", { body: { email: s.email, code: text, telegramId: String(ctx.from!.id) } });
+  const linked = await api<{ signupBonusKobo?: number; referralWelcomeKobo?: number; referral?: string | null }>("/api/bot/link", {
+    body: { email: s.email, code: text, telegramId: String(ctx.from!.id), ...(s.ref ? { ref: s.ref } : {}) },
+  });
   s.email = undefined;
+  s.ref = undefined;
   await ctx.reply("✅ Signed in.");
-  if (linked.signupBonusKobo) await ctx.reply(`🎉 Welcome! You got a <b>${naira(linked.signupBonusKobo)}</b> sign-up bonus in your wallet.`, { parse_mode: "HTML" });
+  const bonus = (linked.signupBonusKobo ?? 0) + (linked.referralWelcomeKobo ?? 0);
+  if (bonus) await ctx.reply(`🎉 Welcome! You got <b>${naira(bonus)}</b> in bonuses in your wallet.`, { parse_mode: "HTML" });
+  if (linked.referral === "existing_account") await ctx.reply("ℹ️ Referral codes only apply to new accounts.");
+  else if (linked.referral === "invalid") await ctx.reply("ℹ️ That referral code wasn't found, but your account is ready.");
   await showMenu(ctx);
 }

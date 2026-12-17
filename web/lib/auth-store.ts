@@ -6,6 +6,8 @@ type AuthStore = {
   open: boolean;
   step: Step;
   email: string;
+  /** Optional referral code entered (or remembered from a link) on the email step. */
+  ref: string;
   /** Sign-up bonus (kobo) just credited to a brand-new account; shown in a celebration modal. */
   bonusKobo: number;
   setBonus: (kobo: number) => void;
@@ -16,7 +18,7 @@ type AuthStore = {
   /** Open straight on the phone step (already signed in, phone missing). */
   openPhone: (onSuccess?: () => void) => void;
   closeModal: () => void;
-  goToOtp: (email: string) => void;
+  goToOtp: (email: string, ref?: string) => void;
   goToPhone: () => void;
   backToEmail: () => void;
   finish: () => void;
@@ -26,6 +28,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   open: false,
   step: "email",
   email: "",
+  ref: "",
   bonusKobo: 0,
   setBonus: (kobo) => set({ bonusKobo: kobo }),
   clearBonus: () => set({ bonusKobo: 0 }),
@@ -33,7 +36,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   openModal: (onSuccess) => set({ open: true, step: "email", onSuccess }),
   openPhone: (onSuccess) => set({ open: true, step: "phone", onSuccess }),
   closeModal: () => set({ open: false, onSuccess: undefined }),
-  goToOtp: (email) => set({ step: "otp", email }),
+  goToOtp: (email, ref = "") => set({ step: "otp", email, ref }),
   goToPhone: () => set({ step: "phone" }),
   backToEmail: () => set({ step: "email" }),
   finish: () => {

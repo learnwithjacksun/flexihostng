@@ -21,6 +21,8 @@ export type State = {
   pending?: { run: Action; expires: number };
   /** The email waiting for its sign-in code. */
   email?: string;
+  /** Referral code from the pre-filled link or a "ref CODE" message, sent with sign-in (new accounts only). */
+  ref?: string;
 };
 
 const states = new Map<string, State>();

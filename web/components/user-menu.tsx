@@ -9,6 +9,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ApiIcon,
   ArrowDown01Icon,
+  GiftIcon,
   Invoice01Icon,
   Logout01Icon,
   Settings01Icon,
@@ -110,6 +111,10 @@ export default function UserMenu({ me }: { me: Me }) {
               <Link href="/transactions" onClick={() => setOpen(false)} className={item}>
                 <HugeiconsIcon icon={Invoice01Icon} size={18} />
                 Transactions
+              </Link>
+              <Link href="/referrals" onClick={() => setOpen(false)} className={item}>
+                <HugeiconsIcon icon={GiftIcon} size={18} />
+                Refer &amp; earn
               </Link>
               <Link href="/settings" onClick={() => setOpen(false)} className={item}>
                 <HugeiconsIcon icon={Settings01Icon} size={18} />

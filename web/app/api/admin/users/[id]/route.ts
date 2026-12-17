@@ -20,7 +20,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     const user = await User.findById(id).catch(() => null);
     if (!user) return jsonError("User not found", 404);
 
-    const [topups, spent, orderCount, activeKeys, webhook] = await Promise.all([
+    const [topups, spent, orderCount, activeKeys, webhook, referrer, invited] = await Promise.all([
       Transaction.aggregate([
         { $match: { userId: user._id, type: "topup", status: "success" } },
         { $group: { _id: null, total: { $sum: "$amount" }, count: { $sum: 1 } } },
@@ -32,6 +32,8 @@ export async function GET(_req: Request, { params }: Ctx) {
       Order.countDocuments({ userId: user._id }),
       ApiKey.countDocuments({ userId: user._id, revokedAt: null }),
       WebhookEndpoint.findOne({ userId: user._id }).select("url enabled disabledReason lastSuccessAt").lean(),
+      user.referredBy ? User.findById(user.referredBy, { email: 1 }).lean() : null,
+      User.countDocuments({ referredBy: user._id }),
     ]);
 
     return Response.json({
@@ -43,6 +45,12 @@ export async function GET(_req: Request, { params }: Ctx) {
         role: user.role,
         suspended: !!user.suspended,
         createdAt: (user as unknown as { createdAt: Date }).createdAt,
+      },
+      referral: {
+        code: user.referralCode ?? null,
+        referredBy: referrer ? { id: String(referrer._id), email: referrer.email } : null,
+        rewardKobo: user.referralRewardedAt ? (user.referralRewardKobo ?? 0) : null,
+        invited,
       },
       api: {
         enabled: user.apiEnabled !== false,

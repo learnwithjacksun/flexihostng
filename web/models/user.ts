@@ -11,6 +11,12 @@ const userSchema = new mongoose.Schema(
     whatsappId: { type: String, unique: true, sparse: true }, // WhatsApp chat id (…@c.us / …@lid), same rules as telegramId
     signupBonusKobo: { type: Number, min: 0 }, // sign-up bonus credited when the account was created (info only)
     apiEnabled: { type: Boolean, default: true }, // admin switch for this user's developer API access
+    // ---- Referrals (lib/referrals.ts) ----
+    referralCode: { type: String, unique: true, sparse: true, uppercase: true, trim: true }, // created the first time it's needed
+    referredBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", index: true }, // only ever set when the account is created
+    referralRewardedAt: { type: Date }, // set once, when the referrer was paid for this user
+    referralRewardKobo: { type: Number, min: 0 }, // what the referrer earned for this user
+    referralWelcomeKobo: { type: Number, min: 0 }, // extra welcome bonus this user got for using a code (info only)
   },
   { timestamps: true },
 );

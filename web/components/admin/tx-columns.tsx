@@ -55,6 +55,7 @@ export const txFilters = [
       { value: "admin_credit", label: "Admin credits" },
       { value: "admin_debit", label: "Admin debits" },
       { value: "bonus", label: "Bonuses" },
+      { value: "referral", label: "Referral rewards" },
     ],
   },
   {

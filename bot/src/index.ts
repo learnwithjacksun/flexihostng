@@ -25,6 +25,7 @@ await bot.init();
 await bot.api.setMyCommands([
   { command: "menu", description: "Main menu" },
   { command: "cancel", description: "Stop the current step" },
+  { command: "refer", description: "Refer friends and earn" },
   { command: "help", description: "Help and sign out" },
 ]);
 startNotifier(bot.api);

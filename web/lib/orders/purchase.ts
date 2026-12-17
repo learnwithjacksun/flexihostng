@@ -1,6 +1,7 @@
 import type { HydratedDocument, Types } from "mongoose";
 import { newReference } from "@/lib/api";
 import { encrypt } from "@/lib/crypto";
+import { rewardReferrer } from "@/lib/referrals";
 import { connectDB } from "@/lib/mongodb";
 import { NUMBER_TTL_MS } from "@/lib/numbers";
 import { numberNames } from "@/lib/numbers-catalog";
@@ -119,6 +120,8 @@ async function placeOrder(
   }
 
   if (order.status === "completed") await emitOrderEvent(order, "order.completed");
+  // A successful purchase pays this user's referrer if "first purchase" is the trigger (once; never throws).
+  await rewardReferrer(user._id, "first_purchase");
   return { order, replayed: false };
 }
 

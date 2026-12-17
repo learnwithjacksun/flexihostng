@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { site, siteUrl } from "@/lib/site";
 import { themeInitScript } from "@/lib/theme";
+import ReferralCapture from "@/components/referral-capture";
 import Providers from "./providers";
 
 const geistSans = Geist({
@@ -36,7 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col"><Providers>{children}</Providers></body>
+      <body className="min-h-full flex flex-col"><Providers>{children}</Providers><ReferralCapture /></body>
     </html>
   );
 }

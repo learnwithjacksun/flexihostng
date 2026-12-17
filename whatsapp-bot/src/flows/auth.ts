@@ -50,9 +50,15 @@ async function onCode(chat: string, text: string) {
     return;
   }
   if (!s.email) return askEmail(chat);
-  const linked = await api<{ signupBonusKobo?: number }>("/api/bot/link", { body: { email: s.email, code: text, whatsappId: chat } });
+  const linked = await api<{ signupBonusKobo?: number; referralWelcomeKobo?: number; referral?: string | null }>("/api/bot/link", {
+    body: { email: s.email, code: text, whatsappId: chat, ...(s.ref ? { ref: s.ref } : {}) },
+  });
   s.email = undefined;
+  s.ref = undefined;
   await send(chat, "✅ Signed in. For your safety, delete the message with your code.");
-  if (linked.signupBonusKobo) await send(chat, `🎉 Welcome! You got a *${naira(linked.signupBonusKobo)}* sign-up bonus in your wallet.`);
+  const bonus = (linked.signupBonusKobo ?? 0) + (linked.referralWelcomeKobo ?? 0);
+  if (bonus) await send(chat, `🎉 Welcome! You got *${naira(bonus)}* in bonuses in your wallet.`);
+  if (linked.referral === "existing_account") await send(chat, "ℹ️ Referral codes only apply to new accounts.");
+  else if (linked.referral === "invalid") await send(chat, "ℹ️ That referral code wasn't found, but your account is ready.");
   await showMenu(chat);
 }

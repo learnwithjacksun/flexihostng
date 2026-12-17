@@ -1,6 +1,7 @@
 import mongoose, { type HydratedDocument } from "mongoose";
 import type { OrderDoc } from "@/models/order";
 import { connectDB } from "@/lib/mongodb";
+import { rewardReferrer } from "@/lib/referrals";
 import { type RefundReason, emitOrderEvent } from "@/lib/webhooks";
 import { Transaction } from "@/models/transaction";
 import { User } from "@/models/user";
@@ -37,6 +38,7 @@ export async function creditTopup(
   const session = await mongoose.startSession();
   try {
     let result: CreditResult = "duplicate";
+    let credited: { userId: mongoose.Types.ObjectId; amount: number } | null = null;
     await session.withTransaction(async () => {
       const flipped = await Transaction.findOneAndUpdate(
         { reference, type: "topup", status: { $ne: "success" } },
@@ -49,7 +51,11 @@ export async function creditTopup(
       }
       await User.updateOne({ _id: flipped.userId }, { $inc: { balance: flipped.amount } }, { session });
       result = "credited";
+      credited = { userId: flipped.userId, amount: flipped.amount };
     });
+    // After the top-up is safely credited: pay this user's referrer if top-ups are the trigger (never throws).
+    const c = credited as { userId: mongoose.Types.ObjectId; amount: number } | null; // set inside the callback
+    if (c) await rewardReferrer(c.userId, "topup", { topupKobo: c.amount });
     return result;
   } finally {
     await session.endSession();

@@ -68,6 +68,7 @@ export const txLabel: Record<string, string> = {
   admin_credit: "Admin credit",
   admin_debit: "Admin debit",
   bonus: "Bonus",
+  referral: "Referral reward",
 };
 
 /** Debits reduce the user's balance (shown with a minus sign). */

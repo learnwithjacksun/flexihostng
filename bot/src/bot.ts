@@ -7,6 +7,7 @@ import { auth, onCode, onEmail } from "./flows/auth.js";
 import { boost, onBoostLink, onBoostQty, onBoostSearch } from "./flows/boost.js";
 import { numbers, onNumberCountry, onNumberService } from "./flows/numbers.js";
 import { orders } from "./flows/orders.js";
+import { referrals } from "./flows/referrals.js";
 import { onAmount, onPhone, wallet } from "./flows/wallet.js";
 import { stateOf, type Step } from "./session.js";
 import { esc, menuButton } from "./ui.js";
@@ -34,7 +35,7 @@ bot.use(async (ctx, next) => {
   await next();
 });
 
-bot.use(auth, confirmations, numbers, boost, accounts, wallet, orders);
+bot.use(auth, confirmations, numbers, boost, accounts, wallet, orders, referrals);
 
 bot.on("message:text", async (ctx) => {
   const step = stateOf(ctx).step;

@@ -2,7 +2,8 @@ import { ApiError } from "./api.js";
 import { askEmail, showMenu } from "./common.js";
 import { help } from "./flows/auth.js";
 import { listOrders } from "./flows/orders.js";
-import { numbered, plain } from "./format.js";
+import { referralCodeIn } from "./flows/referrals.js";
+import { bold, numbered, plain } from "./format.js";
 import { stateOf, type Action, type Screen } from "./session.js";
 
 type Sender = (chat: string, text: string) => Promise<void>;
@@ -65,6 +66,14 @@ async function route(chat: string, text: string) {
     }
     await send(chat, "✖️ Cancelled. Nothing was bought.");
     if (!GREETINGS.has(word) && word !== "cancel" && word !== "0") return showMenu(chat);
+  }
+
+  // The pre-filled referral link ("Hi! My referral code is …") or "ref CODE": keep it for sign-up.
+  const refCode = referralCodeIn(text);
+  if (refCode) {
+    s.ref = refCode;
+    await send(chat, `🎁 Referral code ${bold(refCode)} saved. It counts if you're creating a new account.`);
+    return showMenu(chat);
   }
 
   if (word === "yes") {

@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Card, PageHeader, inputCls, smallBtn } from "@/components/admin/ui";
 import { Toggle } from "@/components/ui/filters";
+import Select from "@/components/ui/select";
 import { adminStatusKey } from "@/components/admin/unlock-gate";
 import { api } from "@/lib/api-client";
 
@@ -142,6 +143,99 @@ function FxRowForm({ row, onSaved }: { row: FxRow; onSaved: () => void }) {
   );
 }
 
+type ReferralSettings = {
+  enabled: boolean;
+  trigger: "signup" | "topup" | "first_purchase";
+  referrerBonusNaira: number;
+  refereeBonusNaira: number;
+  minTopupNaira: number;
+};
+
+/** Referral programme: when the referrer is paid, and how much each side gets. */
+function ReferralsCard() {
+  const queryClient = useQueryClient();
+  const { data } = useQuery({ queryKey: ["admin-referrals"], queryFn: () => api<ReferralSettings>("/api/admin/settings/referrals") });
+  return data ? (
+    <ReferralsForm key={JSON.stringify(data)} initial={data} onSaved={() => queryClient.invalidateQueries({ queryKey: ["admin-referrals"] })} />
+  ) : null;
+}
+
+const wholeNaira = (v: string, max: number) => {
+  const n = Number(v);
+  return v !== "" && Number.isInteger(n) && n >= 0 && n <= max;
+};
+
+function ReferralsForm({ initial, onSaved }: { initial: ReferralSettings; onSaved: () => void }) {
+  const [enabled, setEnabled] = useState(initial.enabled);
+  const [trigger, setTrigger] = useState(initial.trigger);
+  const [referrer, setReferrer] = useState(String(initial.referrerBonusNaira));
+  const [referee, setReferee] = useState(String(initial.refereeBonusNaira));
+  const [minTopup, setMinTopup] = useState(String(initial.minTopupNaira));
+  const valid = wholeNaira(referrer, 100_000) && wholeNaira(referee, 100_000) && wholeNaira(minTopup, 10_000_000);
+  const save = useMutation({
+    mutationFn: () =>
+      api(
+        "/api/admin/settings/referrals",
+        { enabled, trigger, referrerBonusNaira: Number(referrer), refereeBonusNaira: Number(referee), minTopupNaira: Number(minTopup) },
+        "PATCH",
+      ),
+    onSuccess: () => {
+      toast.success("Referral settings saved");
+      onSaved();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const digits = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => set(e.target.value.replace(/\D/g, ""));
+  return (
+    <Card className="mt-5">
+      <p className="text-lg font-bold">Referrals</p>
+      <p className="mt-1 text-sm text-muted">
+        Every user gets a referral code and links on their Refer &amp; earn page. Only brand-new accounts can be referred, and each one pays its referrer
+        at most once. Changes apply to rewards paid from now on.
+      </p>
+      <div className="mt-5 space-y-4">
+        <Toggle on={enabled} onChange={setEnabled} label={enabled ? "Referrals are on" : "Referrals are off: codes are ignored and nothing is paid"} />
+        <div>
+          <p className="mb-2 text-sm font-medium">Pay the referrer when the invited person…</p>
+          <Select
+            aria-label="When the referrer is paid"
+            value={trigger}
+            onChange={(v) => setTrigger(v as ReferralSettings["trigger"])}
+            options={[
+              { value: "signup", label: "Signs up (easiest to abuse with fake accounts)" },
+              { value: "topup", label: "Tops up their wallet (with a minimum)" },
+              { value: "first_purchase", label: "Makes their first purchase" },
+            ]}
+          />
+        </div>
+        {trigger === "topup" && (
+          <div>
+            <label htmlFor="ref-min" className="mb-2 block text-sm font-medium">Minimum top-up (₦)</label>
+            <input id="ref-min" inputMode="numeric" value={minTopup} onChange={digits(setMinTopup)} className={`${inputCls} max-w-40`} />
+            <p className="mt-1 px-1 text-xs text-muted">The first top-up of at least this amount pays the referrer. 0 means any top-up.</p>
+          </div>
+        )}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="ref-referrer" className="mb-2 block text-sm font-medium">Referrer bonus (₦)</label>
+            <input id="ref-referrer" inputMode="numeric" value={referrer} onChange={digits(setReferrer)} className={`${inputCls} max-w-40`} />
+            <p className="mt-1 px-1 text-xs text-muted">Paid to the person who shared the code. 0 pays nothing.</p>
+          </div>
+          <div>
+            <label htmlFor="ref-referee" className="mb-2 block text-sm font-medium">Welcome bonus (₦)</label>
+            <input id="ref-referee" inputMode="numeric" value={referee} onChange={digits(setReferee)} className={`${inputCls} max-w-40`} />
+            <p className="mt-1 px-1 text-xs text-muted">Extra for the new user, on top of the sign-up bonus. 0 for none.</p>
+          </div>
+        </div>
+        {!valid && <p className="px-1 text-xs text-red-500">Bonuses are whole naira up to ₦100,000; the minimum top-up up to ₦10,000,000.</p>}
+        <button type="button" disabled={!valid || save.isPending} onClick={() => save.mutate()} className="rounded-full bg-ink px-6 py-3 text-sm font-semibold text-ink-foreground disabled:opacity-50">
+          {save.isPending ? "Saving…" : "Save referral settings"}
+        </button>
+      </div>
+    </Card>
+  );
+}
+
 type BonusSettings = { amountNaira: number };
 
 /** Wallet credit every new account starts with. 0 switches the sign-up bonus off. */
@@ -210,6 +304,7 @@ export default function AdminSettings() {
 
       <ExchangeRatesCard />
       <SignupBonusCard />
+      <ReferralsCard />
       <ApiSettingsCard />
     </div>
   );

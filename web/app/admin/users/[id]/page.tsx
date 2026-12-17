@@ -17,6 +17,7 @@ import { txColumns, txFilters, type TxResp } from "@/components/admin/tx-columns
 
 type Detail = {
   user: { id: string; email: string; phone: string | null; balance: number; role: string; suspended: boolean; createdAt: string };
+  referral?: { code: string | null; referredBy: { id: string; email: string } | null; rewardKobo: number | null; invited: number };
   stats: { totalTopups: number; topupCount: number; totalSpent: number; orderCount: number };
   api: {
     enabled: boolean;
@@ -295,6 +296,24 @@ function UserDetails({ id }: { id: string }) {
             <span>·</span>
             Joined {when(u.createdAt)}
           </p>
+          {data.referral && (
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
+              {data.referral.referredBy ? (
+                <>
+                  Referred by{" "}
+                  <Link href={`/admin/users/${data.referral.referredBy.id}`} className="font-medium text-foreground underline">
+                    {data.referral.referredBy.email}
+                  </Link>
+                  {data.referral.rewardKobo !== null && <span>(referrer paid {formatNaira(data.referral.rewardKobo)})</span>}
+                </>
+              ) : (
+                "Not referred"
+              )}
+              <span>·</span>
+              Invited {data.referral.invited.toLocaleString()}
+              {data.referral.code && <span>· code {data.referral.code}</span>}
+            </p>
+          )}
           <div className="mt-2 flex gap-2">
             {u.role === "admin" && <Badge tone="brand">Admin</Badge>}
             {u.suspended ? <Badge tone="red">Suspended</Badge> : <Badge tone="green">Active</Badge>}

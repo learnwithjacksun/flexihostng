@@ -68,3 +68,58 @@ export async function setApiSettings(value: ApiSettings) {
   ]);
   apiCache = null;
 }
+
+// ---- Referrals ----
+
+export const REFERRAL_TRIGGERS = ["signup", "topup", "first_purchase"] as const;
+export type ReferralTrigger = (typeof REFERRAL_TRIGGERS)[number];
+
+export type ReferralSettings = {
+  enabled: boolean;
+  /** When the referrer is paid: the invited person signs up, tops up at least minTopupNaira, or makes a first purchase. */
+  trigger: ReferralTrigger;
+  /** Paid to the referrer, once per invited person. */
+  referrerBonusNaira: number;
+  /** Extra welcome bonus for the invited person, on top of the sign-up bonus. 0 = none. */
+  refereeBonusNaira: number;
+  /** Only for the "topup" trigger. */
+  minTopupNaira: number;
+};
+
+export const DEFAULT_REFERRAL_SETTINGS: ReferralSettings = {
+  enabled: true,
+  trigger: "topup",
+  referrerBonusNaira: 500,
+  refereeBonusNaira: 0,
+  minTopupNaira: 1000,
+};
+
+let referralCache: { at: number; value: ReferralSettings } | null = null;
+
+const num = (v: unknown, fallback: number) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+};
+
+export async function getReferralSettings(): Promise<ReferralSettings> {
+  if (referralCache && Date.now() - referralCache.at < 30_000) return referralCache.value;
+  await connectDB();
+  const row = await Setting.findOne({ key: "referral" }).lean();
+  const v = (row?.value ?? {}) as Partial<ReferralSettings>;
+  const d = DEFAULT_REFERRAL_SETTINGS;
+  const value: ReferralSettings = {
+    enabled: typeof v.enabled === "boolean" ? v.enabled : d.enabled,
+    trigger: REFERRAL_TRIGGERS.includes(v.trigger as ReferralTrigger) ? (v.trigger as ReferralTrigger) : d.trigger,
+    referrerBonusNaira: num(v.referrerBonusNaira, d.referrerBonusNaira),
+    refereeBonusNaira: num(v.refereeBonusNaira, d.refereeBonusNaira),
+    minTopupNaira: num(v.minTopupNaira, d.minTopupNaira),
+  };
+  referralCache = { at: Date.now(), value };
+  return value;
+}
+
+export async function setReferralSettings(value: ReferralSettings) {
+  await connectDB();
+  await Setting.updateOne({ key: "referral" }, { $set: { value } }, { upsert: true });
+  referralCache = null;
+}

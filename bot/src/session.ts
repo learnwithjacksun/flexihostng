@@ -20,6 +20,8 @@ export type State = {
   /** What the next typed message means. */
   step?: Step;
   email?: string;
+  /** Referral code from a /start link or a "ref CODE" message, sent with sign-in (counts for new accounts only). */
+  ref?: string;
   numberService?: { code: string; name: string };
   boost?: { platform: string; query: string; serviceId?: string; link?: string };
   accounts?: { category: string; query: string; page: number; version: number; items: Listing[]; picked?: Listing };

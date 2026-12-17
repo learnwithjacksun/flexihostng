@@ -10,6 +10,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import OtpInput from "@/components/ui/otp-input";
 import { useAuthStore } from "@/lib/auth-store";
+import { clearRefCode, cleanRefCode, readRefCode } from "@/lib/referral-code";
 import { emailSchema, phoneSchema, type EmailInput, type PhoneInput } from "@/lib/validation";
 
 const RESEND_SECONDS = 30;
@@ -76,6 +77,10 @@ export default function AuthModal() {
 function EmailStep() {
   const goToOtp = useAuthStore((s) => s.goToOtp);
   const storedEmail = useAuthStore((s) => s.email);
+  const storedRef = useAuthStore((s) => s.ref);
+  // Filled in from a referral link the visitor opened earlier, if any.
+  const [ref, setRef] = useState(() => storedRef || (typeof window === "undefined" ? "" : readRefCode()));
+  const [showRef, setShowRef] = useState(!!ref);
   const {
     register,
     handleSubmit,
@@ -87,7 +92,7 @@ function EmailStep() {
 
   const send = useMutation({
     mutationFn: (v: { email: string }) => post("/api/auth/request-otp", v),
-    onSuccess: (_d, v) => goToOtp(v.email),
+    onSuccess: (_d, v) => goToOtp(v.email, cleanRefCode(ref)),
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -108,6 +113,24 @@ function EmailStep() {
         className="mt-6 w-full rounded-full border border-border bg-surface px-5 py-3 text-[15px] outline-none focus:border-brand"
       />
       {errors.email && <p className="mt-2 px-2 text-xs text-red-500">{errors.email.message}</p>}
+      {showRef ? (
+        <div className="mt-3">
+          <input
+            aria-label="Referral code (optional)"
+            placeholder="Referral code (optional)"
+            autoComplete="off"
+            maxLength={12}
+            value={ref}
+            onChange={(e) => setRef(cleanRefCode(e.target.value))}
+            className="w-full rounded-full border border-border bg-surface px-5 py-3 text-[15px] uppercase tracking-wider outline-none placeholder:normal-case placeholder:tracking-normal focus:border-brand"
+          />
+          <p className="mt-1.5 px-2 text-xs text-muted">Only counts when you&apos;re creating a new account.</p>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setShowRef(true)} className="mt-3 px-2 text-xs font-medium text-muted underline hover:text-foreground">
+          Have a referral code?
+        </button>
+      )}
       <button
         type="submit"
         disabled={send.isPending}
@@ -173,7 +196,7 @@ function PhoneStep() {
 }
 
 function OtpStep({ email }: { email: string }) {
-  const { backToEmail, goToPhone, finish, setBonus } = useAuthStore();
+  const { backToEmail, goToPhone, finish, setBonus, ref } = useAuthStore();
   const queryClient = useQueryClient();
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -186,11 +209,20 @@ function OtpStep({ email }: { email: string }) {
   }, [cooldown]);
 
   const verify = useMutation({
-    mutationFn: (code: string) => post("/api/auth/verify-otp", { email, code }),
-    onSuccess: (data: { needsPhone?: boolean; signupBonusKobo?: number }) => {
+    mutationFn: (code: string) => post("/api/auth/verify-otp", { email, code, ...(ref ? { ref } : {}) }),
+    onSuccess: (data: {
+      needsPhone?: boolean;
+      signupBonusKobo?: number;
+      referralWelcomeKobo?: number;
+      referral?: "applied" | "existing_account" | "invalid" | "disabled" | null;
+    }) => {
       queryClient.invalidateQueries({ queryKey: ["me"] });
-      if (data.signupBonusKobo) setBonus(data.signupBonusKobo);
+      clearRefCode(); // used (or not applicable): don't offer it again
+      const bonus = (data.signupBonusKobo ?? 0) + (data.referralWelcomeKobo ?? 0);
+      if (bonus) setBonus(bonus);
       else toast.success("Signed in");
+      if (data.referral === "existing_account") toast.info("Referral codes only apply to new accounts.");
+      else if (data.referral === "invalid") toast.info("That referral code wasn't found, but your account is ready.");
       if (data.needsPhone) goToPhone();
       else finish();
     },

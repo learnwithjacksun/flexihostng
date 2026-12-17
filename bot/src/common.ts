@@ -6,8 +6,12 @@ import { esc, menuButton, naira, show } from "./ui.js";
 
 export async function askEmail(ctx: Context) {
   resetStep(ctx);
-  stateOf(ctx).step = "email";
-  await show(ctx, "👋 <b>Sign in to Flexihost</b>\n\nSend your email address and we'll email you a 5-digit code. It's the same account and wallet as the website.");
+  const s = stateOf(ctx);
+  s.step = "email";
+  const ref = s.ref
+    ? `\n\n🎁 Referral code <b>${esc(s.ref)}</b> will be applied if this is a new account.`
+    : "\n\nHave a referral code? Send it first, like: <code>ref ABC1234</code>";
+  await show(ctx, `👋 <b>Sign in to Flexihost</b>\n\nSend your email address and we'll email you a 5-digit code. It's the same account and wallet as the website.${ref}`);
 }
 
 export function mainMenu() {
@@ -19,6 +23,8 @@ export function mainMenu() {
     .text("💰 Wallet", "w:home")
     .row()
     .text("📦 My orders", "o:list:1")
+    .text("🎁 Refer & earn", "r:home")
+    .row()
     .text("❓ Help", "help");
 }
 

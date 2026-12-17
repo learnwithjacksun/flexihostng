@@ -4,16 +4,21 @@ import { help, onEmail } from "./flows/auth.js";
 import { home as boostHome } from "./flows/boost.js";
 import { home as numbersHome } from "./flows/numbers.js";
 import { listOrders } from "./flows/orders.js";
+import { showReferrals } from "./flows/referrals.js";
 import { home as walletHome, topUp } from "./flows/wallet.js";
 import { HINT, bold, naira, plain } from "./format.js";
 import { choices, say, send } from "./router.js";
 import { stateOf, type Action } from "./session.js";
 
 export async function askEmail(chat: string) {
-  stateOf(chat).pending = undefined;
+  const s = stateOf(chat);
+  s.pending = undefined;
+  const ref = s.ref
+    ? `\n\n🎁 Referral code ${bold(s.ref)} will be applied if this is a new account.`
+    : "\n\nHave a referral code? Send it first, like: ref ABC1234";
   await say(
     chat,
-    "👋 *Sign in to Flexihost*\n\nSend your email address and we'll email you a 5-digit code. It's the same account and wallet as the website.",
+    `👋 *Sign in to Flexihost*\n\nSend your email address and we'll email you a 5-digit code. It's the same account and wallet as the website.${ref}`,
     { onText: (text) => onEmail(chat, text) },
   );
 }
@@ -28,6 +33,7 @@ export async function showMenu(chat: string) {
     ["📱 Get number", () => numbersHome(chat)],
     ["💰 Wallet", () => walletHome(chat)],
     ["📦 My orders", () => listOrders(chat, 1)],
+    ["🎁 Refer & earn", () => showReferrals(chat)],
     ["❓ Help", () => help(chat)],
   ]);
   await say(chat, `*Flexihost*\n${plain(user.email)}\nBalance: ${bold(naira(user.balance))}\n\n${menu.text}\n\n${HINT}`, {

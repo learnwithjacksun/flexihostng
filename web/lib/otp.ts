@@ -1,13 +1,20 @@
 import { OTP_MAX_ATTEMPTS, hashOtp, safeEqual } from "@/lib/auth";
 import { adminEmails } from "@/lib/current-user";
 import { connectDB } from "@/lib/mongodb";
-import { getSignupBonusKobo } from "@/lib/settings";
+import { normalizeReferralCode, resolveReferrer, rewardReferrer } from "@/lib/referrals";
+import { getReferralSettings, getSignupBonusKobo } from "@/lib/settings";
 import { Transaction } from "@/models/transaction";
 import { Otp } from "@/models/otp";
 import { User } from "@/models/user";
 
-/** Check an emailed code and return the (possibly new) account. Used by web and bot sign-in. */
-export async function consumeOtp(email: string, code: string) {
+/** What happened to a referral code given at sign-in. */
+export type ReferralOutcome = "applied" | "existing_account" | "invalid" | "disabled" | null;
+
+/**
+ * Check an emailed code and return the (possibly new) account. Used by web and bot sign-in.
+ * `ref` (a referral code) only counts when this creates the account.
+ */
+export async function consumeOtp(email: string, code: string, opts: { ref?: string | null } = {}) {
   await connectDB();
 
   const otp = await Otp.findOne({ email });
@@ -28,12 +35,24 @@ export async function consumeOtp(email: string, code: string) {
   await otp.deleteOne();
 
   // Find the user, or create the account automatically. A brand-new account starts with the
-  // sign-up bonus: it is part of the insert, so it can only ever be granted once.
+  // sign-up bonus, and with its referrer and welcome bonus when it used a code: all part of the
+  // insert, so they can only ever be granted to a new account, once.
   const bonusKobo = await getSignupBonusKobo();
+  const refCode = normalizeReferralCode(opts.ref);
+  const referral = await getReferralSettings();
+  const referrer = refCode && referral.enabled ? await resolveReferrer(refCode) : null;
+  const welcomeKobo = referrer ? Math.round(referral.refereeBonusNaira * 100) : 0;
+  const startKobo = bonusKobo + welcomeKobo;
   const created = await User.findOneAndUpdate(
     { email },
     {
-      $setOnInsert: { email, ...(bonusKobo > 0 ? { balance: bonusKobo, signupBonusKobo: bonusKobo } : {}) },
+      $setOnInsert: {
+        email,
+        ...(startKobo > 0 ? { balance: startKobo } : {}),
+        ...(bonusKobo > 0 ? { signupBonusKobo: bonusKobo } : {}),
+        ...(referrer ? { referredBy: referrer._id } : {}),
+        ...(welcomeKobo > 0 ? { referralWelcomeKobo: welcomeKobo } : {}),
+      },
       ...(adminEmails().includes(email) ? { $set: { role: "admin" } } : {}),
     },
     { upsert: true, returnDocument: "after", includeResultMetadata: true },
@@ -57,5 +76,27 @@ export async function consumeOtp(email: string, code: string) {
       description: "Sign-up bonus",
     }).catch((err) => console.error("[otp] could not record sign-up bonus", err));
   }
-  return { user, signupBonusKobo } as const;
+
+  let referralOutcome: ReferralOutcome = null;
+  if (opts.ref) {
+    if (!isNew) referralOutcome = "existing_account";
+    else if (!referral.enabled) referralOutcome = "disabled";
+    else referralOutcome = referrer ? "applied" : "invalid";
+  }
+  let referralWelcomeKobo = 0;
+  if (isNew && referrer) {
+    if (welcomeKobo > 0) {
+      referralWelcomeKobo = welcomeKobo;
+      await Transaction.create({
+        userId: user._id,
+        type: "bonus",
+        status: "success",
+        amount: welcomeKobo,
+        reference: `REFWELCOME-${user._id}`,
+        description: "Referral welcome bonus",
+      }).catch((err) => console.error("[otp] could not record referral welcome bonus", err));
+    }
+    await rewardReferrer(user._id, "signup"); // pays only if "signup" is the admin's trigger; never throws
+  }
+  return { user, signupBonusKobo, referralWelcomeKobo, referralOutcome } as const;
 }
