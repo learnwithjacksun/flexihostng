@@ -1,13 +1,6 @@
 /** Public site details shared by the landing page, footer, legal pages and SEO files. */
 
-// NEXT_PUBLIC_* vars must be referenced statically so Next can inline them.
-export const communityLinks = {
-  telegram: process.env.NEXT_PUBLIC_TELEGRAM_CHANNEL_URL,
-  whatsapp: process.env.NEXT_PUBLIC_WHATSAPP_URL,
-  bot: process.env.NEXT_PUBLIC_TELEGRAM_BOT_URL,
-  /** wa.me link to the WhatsApp bot. Its button stays hidden until this is set. */
-  whatsappBot: process.env.NEXT_PUBLIC_WHATSAPP_BOT_URL,
-};
+// Support channels and bot links are set in Admin → Settings: see lib/site-links.ts.
 
 /** Sections of the landing page, linked from the header and footer on every page. */
 export const pageLinks = [

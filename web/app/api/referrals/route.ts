@@ -1,7 +1,8 @@
 import { handleAuthError, requireUser } from "@/lib/current-user";
 import { describeRules, ensureReferralCode, maskEmail } from "@/lib/referrals";
 import { getReferralSettings } from "@/lib/settings";
-import { communityLinks, siteUrl } from "@/lib/site";
+import { siteUrl } from "@/lib/site";
+import { getSiteLinks } from "@/lib/site-links";
 import { User } from "@/models/user";
 
 const PAGE = 20;
@@ -26,8 +27,9 @@ export async function GET(request: Request) {
       ]),
     ]);
 
-    const tg = communityLinks.bot?.replace(/\/+$/, "");
-    const wa = communityLinks.whatsappBot?.replace(/\/+$/, "");
+    const { bots } = await getSiteLinks();
+    const tg = bots.telegram;
+    const wa = bots.whatsapp;
     return Response.json({
       enabled: settings.enabled,
       code,

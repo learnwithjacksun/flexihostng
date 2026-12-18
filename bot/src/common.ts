@@ -25,6 +25,7 @@ export function mainMenu() {
     .text("📦 My orders", "o:list:1")
     .text("🎁 Refer & earn", "r:home")
     .row()
+    .text("💬 Support", "support")
     .text("❓ Help", "help");
 }
 

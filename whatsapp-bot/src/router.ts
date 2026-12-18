@@ -1,6 +1,7 @@
 import { ApiError } from "./api.js";
 import { askEmail, showMenu } from "./common.js";
 import { help } from "./flows/auth.js";
+import { showSupport } from "./flows/support.js";
 import { listOrders } from "./flows/orders.js";
 import { referralCodeIn } from "./flows/referrals.js";
 import { bold, numbered, plain } from "./format.js";
@@ -82,6 +83,7 @@ async function route(chat: string, text: string) {
   }
   if (GREETINGS.has(word) || word === "cancel") return showMenu(chat);
   if (word === "help") return help(chat);
+  if (word === "support") return showSupport(chat);
   if (word === "orders") return listOrders(chat, 1);
 
   const screen = s.screen;

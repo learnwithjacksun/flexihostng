@@ -1,6 +1,5 @@
 import { api } from "../api.js";
 import { askEmail, showMenu } from "../common.js";
-import { config } from "../config.js";
 import { bold, naira } from "../format.js";
 import { choices, say, send } from "../router.js";
 import { forget, stateOf } from "../session.js";
@@ -8,15 +7,14 @@ import { forget, stateOf } from "../session.js";
 export async function help(chat: string) {
   stateOf(chat).pending = undefined;
   const c = choices([["🚪 Sign out", () => logout(chat)]]);
-  const support = /^https?:\/\//.test(config.supportUrl) ? `\n\n💬 Support: ${config.supportUrl}` : "";
   await say(
     chat,
     "*Help*\n\n" +
       "• Send *menu* any time for the main menu, *0* to go back, *cancel* to stop the current step\n" +
-      "• Send *orders* to see your orders\n" +
+      "• Send *orders* to see your orders, *support* to reach us\n" +
       "• Your account and wallet are shared with the website\n" +
       "• Foreign numbers are valid for 20 minutes. If no code arrives in time you're refunded automatically, or cancel earlier for a full refund" +
-      `${support}\n\n${c.text}\n0. Menu`,
+      `\n\n${c.text}\n0. Menu`,
     { options: c.options },
   );
 }

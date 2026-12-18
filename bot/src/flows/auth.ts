@@ -1,7 +1,6 @@
 import { Composer, InlineKeyboard, type Context } from "grammy";
 import { api } from "../api.js";
 import { askEmail, showMenu } from "../common.js";
-import { config } from "../config.js";
 import { forget, resetStep, stateOf } from "../session.js";
 import { esc, naira, show } from "../ui.js";
 import { referralCodeIn } from "./referrals.js";
@@ -21,12 +20,10 @@ auth.callbackQuery("login", askEmail);
 
 async function help(ctx: Context) {
   resetStep(ctx);
-  const kb = new InlineKeyboard();
-  if (/^https?:\/\//.test(config.supportUrl)) kb.url("💬 Contact support", config.supportUrl).row();
-  kb.text("🚪 Sign out", "logout").row().text("🏠 Menu", "menu");
+  const kb = new InlineKeyboard().text("💬 Contact support", "support").row().text("🚪 Sign out", "logout").row().text("🏠 Menu", "menu");
   await show(
     ctx,
-    "<b>Help</b>\n\n• /menu opens the main menu\n• /cancel stops the current step\n• Your account and wallet are shared with the website\n• Foreign numbers are valid for 20 minutes. If no code arrives in time you're refunded automatically, or cancel earlier for a full refund",
+    "<b>Help</b>\n\n• /menu opens the main menu\n• /support shows how to reach us\n• /cancel stops the current step\n• Your account and wallet are shared with the website\n• Foreign numbers are valid for 20 minutes. If no code arrives in time you're refunded automatically, or cancel earlier for a full refund",
     kb,
   );
 }

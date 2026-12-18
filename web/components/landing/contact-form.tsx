@@ -11,7 +11,8 @@ import { CheckmarkCircle02Icon, SentIcon } from "@hugeicons/core-free-icons";
 import Select from "@/components/ui/select";
 import ExtLink from "@/components/ui/ext-link";
 import { submitJaccForm } from "@/lib/jaccforms";
-import { communityLinks, formKeys } from "@/lib/site";
+import { CHANNEL_INFO, type PublicChannel } from "@/lib/channels";
+import { formKeys } from "@/lib/site";
 import { useMe } from "@/lib/use-me";
 
 const topics = [
@@ -40,7 +41,7 @@ function FieldError({ message }: { message?: string }) {
   return message ? <p className="mt-1.5 px-1 text-xs text-red-500">{message}</p> : null;
 }
 
-export default function ContactForm() {
+export default function ContactForm({ channels }: { channels: PublicChannel[] }) {
   const formKey = formKeys.contact;
   const { data: me } = useMe();
   const [sent, setSent] = useState<string | null>(null);
@@ -95,17 +96,20 @@ export default function ContactForm() {
     return (
       <div className="rounded-[28px] border border-dashed border-border bg-background p-8 text-center">
         <p className="font-semibold">The contact form isn&apos;t set up yet.</p>
-        <p className="mt-2 text-sm text-muted">
-          Please reach us on{" "}
-          <ExtLink href={communityLinks.whatsapp} className="font-semibold text-brand">
-            WhatsApp
-          </ExtLink>{" "}
-          or{" "}
-          <ExtLink href={communityLinks.telegram} className="font-semibold text-brand">
-            Telegram
-          </ExtLink>{" "}
-          in the meantime.
-        </p>
+        {channels.length > 0 && (
+          <p className="mt-2 text-sm text-muted">
+            Please reach us on{" "}
+            {channels.map((c, i) => (
+              <span key={c.id}>
+                {i > 0 && (i === channels.length - 1 ? " or " : ", ")}
+                <ExtLink href={c.href} className="font-semibold text-brand">
+                  {CHANNEL_INFO[c.type].name}
+                </ExtLink>
+              </span>
+            ))}{" "}
+            in the meantime.
+          </p>
+        )}
       </div>
     );
   }

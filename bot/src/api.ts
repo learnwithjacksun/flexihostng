@@ -55,7 +55,13 @@ export async function cached<T>(path: string, ttlMs: number): Promise<T> {
   return data;
 }
 
-export type Me = { user: { email: string; phone: string | null; balance: number } | null };
+/** GET /api/support: support channels set by the admin, in display order. */
+export type Support = {
+  channels: { id: string; type: string; label: string; value: string; note: string; href: string }[];
+  bots: { telegram: string | null; whatsapp: string | null };
+};
+
+export type Me ={ user: { email: string; phone: string | null; balance: number } | null };
 
 export type Order = {
   id: string;

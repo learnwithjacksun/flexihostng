@@ -13,16 +13,16 @@ import {
   SmartPhone01Icon,
   UserMultiple02Icon,
   Sun03Icon,
-  TelegramIcon,
-  WhatsappIcon,
 } from "@hugeicons/core-free-icons";
 import { useAuthStore } from "@/lib/auth-store";
-import { communityLinks as links, pageLinks } from "@/lib/site";
+import type { SiteLinks } from "@/lib/channels";
+import { pageLinks } from "@/lib/site";
+import ChannelIcon from "./channel-icon";
 import ExtLink from "./ui/ext-link";
 import { useMe } from "@/lib/use-me";
 import UserMenu from "./user-menu";
 
-function CommunityMenu() {
+function CommunityMenu({ links }: { links: SiteLinks }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -64,20 +64,15 @@ function CommunityMenu() {
             transition={{ duration: 0.15 }}
             className="absolute inset-x-4 top-full z-50 mt-2 rounded-2xl sm:inset-x-auto sm:left-0 sm:mt-3 sm:w-72 rounded-2xl border border-border bg-background p-2 shadow-xl"
           >
-            <ExtLink href={links.telegram} className={item}>
-              <HugeiconsIcon icon={TelegramIcon} size={20} className="mt-0.5 text-sky-500" />
-              <span>
-                <span className="block text-sm font-semibold">Telegram</span>
-                <span className="block text-xs text-muted">Join our Telegram channel</span>
-              </span>
-            </ExtLink>
-            <ExtLink href={links.whatsapp} className={item}>
-              <HugeiconsIcon icon={WhatsappIcon} size={20} className="mt-0.5 text-green-500" />
-              <span>
-                <span className="block text-sm font-semibold">WhatsApp</span>
-                <span className="block text-xs text-muted">Chat with us on WhatsApp</span>
-              </span>
-            </ExtLink>
+            {links.channels.map((c) => (
+              <ExtLink key={c.id} href={c.href} className={item}>
+                <ChannelIcon type={c.type} className="mt-0.5 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">{c.label}</span>
+                  {c.note && <span className="block text-xs text-muted">{c.note}</span>}
+                </span>
+              </ExtLink>
+            ))}
           </motion.div>
         )}
       </AnimatePresence>
@@ -109,7 +104,7 @@ const serviceLinks = [
   { href: "/numbers", label: "Foreign Numbers", icon: SmartPhone01Icon },
 ];
 
-function MobileMenu() {
+function MobileMenu({ links }: { links: SiteLinks }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -179,25 +174,29 @@ function MobileMenu() {
                 {l.label}
               </Link>
             ))}
-            <div className="my-1 border-t border-border" />
-            <p className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-muted">
-              Community
-            </p>
-            <ExtLink href={links.telegram} className={item}>
-              <HugeiconsIcon icon={TelegramIcon} size={20} className="text-sky-500" />
-              Telegram
-            </ExtLink>
-            <ExtLink href={links.whatsapp} className={item}>
-              <HugeiconsIcon icon={WhatsappIcon} size={20} className="text-green-500" />
-              WhatsApp
-            </ExtLink>
-            <div className="my-1 border-t border-border" />
-            <ExtLink href={links.bot} className={item}>
-              <HugeiconsIcon icon={RobotIcon} size={20} />
-              Telegram Bot
-            </ExtLink>
-            {links.whatsappBot && (
-              <ExtLink href={links.whatsappBot} className={item}>
+            {links.channels.length > 0 && (
+              <>
+                <div className="my-1 border-t border-border" />
+                <p className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-muted">
+                  Community
+                </p>
+                {links.channels.map((c) => (
+                  <ExtLink key={c.id} href={c.href} className={item}>
+                    <ChannelIcon type={c.type} />
+                    {c.label}
+                  </ExtLink>
+                ))}
+              </>
+            )}
+            {(links.bots.telegram || links.bots.whatsapp) && <div className="my-1 border-t border-border" />}
+            {links.bots.telegram && (
+              <ExtLink href={links.bots.telegram} className={item}>
+                <HugeiconsIcon icon={RobotIcon} size={20} />
+                Telegram Bot
+              </ExtLink>
+            )}
+            {links.bots.whatsapp && (
+              <ExtLink href={links.bots.whatsapp} className={item}>
                 <HugeiconsIcon icon={RobotIcon} size={20} className="text-green-500" />
                 WhatsApp Bot
               </ExtLink>
@@ -210,8 +209,9 @@ function MobileMenu() {
 }
 
 /** `themeToggle={false}` hides the light/dark button (the marketing pages are always light). */
-export default function Header({ themeToggle = true }: { themeToggle?: boolean }) {
+export default function Header({ themeToggle = true, links }: { themeToggle?: boolean; links: SiteLinks }) {
   const [dark, setDark] = useState(false);
+  const bot = links.bots.telegram ?? links.bots.whatsapp;
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -245,10 +245,12 @@ export default function Header({ themeToggle = true }: { themeToggle?: boolean }
             <Link href="/docs" className="hidden whitespace-nowrap text-sm font-medium hover:text-muted lg:block">
               API
             </Link>
-            <CommunityMenu />
-            <ExtLink href={links.bot} className="whitespace-nowrap text-sm font-medium hover:text-muted">
-              Bot
-            </ExtLink>
+            {links.channels.length > 0 && <CommunityMenu links={links} />}
+            {bot && (
+              <ExtLink href={bot} className="whitespace-nowrap text-sm font-medium hover:text-muted">
+                Bot
+              </ExtLink>
+            )}
           </nav>
         </div>
         <div className="flex shrink-0 items-center gap-1 sm:gap-4">
@@ -263,7 +265,7 @@ export default function Header({ themeToggle = true }: { themeToggle?: boolean }
             </button>
           )}
           <AuthButton />
-          <MobileMenu />
+          <MobileMenu links={links} />
         </div>
       </div>
     </header>

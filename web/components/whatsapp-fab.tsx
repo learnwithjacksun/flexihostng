@@ -1,13 +1,14 @@
 import { HugeiconsIcon } from "@hugeicons/react";
 import { WhatsappIcon } from "@hugeicons/core-free-icons";
-import { communityLinks } from "@/lib/site";
+import type { SiteLinks } from "@/lib/channels";
 
-/** Floating "chat with us" button. Renders nothing until NEXT_PUBLIC_WHATSAPP_URL is set. */
-export default function WhatsAppFab() {
-  if (!communityLinks.whatsapp) return null;
+/** Floating "chat with us" button, for the first WhatsApp support channel. Renders nothing if there is none. */
+export default function WhatsAppFab({ links }: { links: SiteLinks }) {
+  const whatsapp = links.channels.find((c) => c.type === "whatsapp");
+  if (!whatsapp) return null;
   return (
     <a
-      href={communityLinks.whatsapp}
+      href={whatsapp.href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Chat with us on WhatsApp"

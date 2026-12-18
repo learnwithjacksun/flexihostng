@@ -5,6 +5,7 @@ import { home as boostHome } from "./flows/boost.js";
 import { home as numbersHome } from "./flows/numbers.js";
 import { listOrders } from "./flows/orders.js";
 import { showReferrals } from "./flows/referrals.js";
+import { showSupport } from "./flows/support.js";
 import { home as walletHome, topUp } from "./flows/wallet.js";
 import { HINT, bold, naira, plain } from "./format.js";
 import { choices, say, send } from "./router.js";
@@ -34,6 +35,7 @@ export async function showMenu(chat: string) {
     ["💰 Wallet", () => walletHome(chat)],
     ["📦 My orders", () => listOrders(chat, 1)],
     ["🎁 Refer & earn", () => showReferrals(chat)],
+    ["💬 Support", () => showSupport(chat)],
     ["❓ Help", () => help(chat)],
   ]);
   await say(chat, `*Flexihost*\n${plain(user.email)}\nBalance: ${bold(naira(user.balance))}\n\n${menu.text}\n\n${HINT}`, {

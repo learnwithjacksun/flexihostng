@@ -1,13 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Add01Icon, ArrowDown01Icon, ArrowUp01Icon, Delete02Icon } from "@hugeicons/core-free-icons";
+import ChannelIcon from "@/components/channel-icon";
 import { Card, PageHeader, inputCls, smallBtn } from "@/components/admin/ui";
 import { Toggle } from "@/components/ui/filters";
 import Select from "@/components/ui/select";
 import { adminStatusKey } from "@/components/admin/unlock-gate";
 import { api } from "@/lib/api-client";
+import { CHANNEL_INFO, CHANNEL_TYPES, MAX_CHANNELS, botHref, channelHref, type Channel, type ChannelType } from "@/lib/channels";
 
 type ApiSettings = { enabled: boolean; rateLimitPerMin: number };
 
@@ -277,35 +281,231 @@ function SignupBonusForm({ initial, onSaved }: { initial: BonusSettings; onSaved
   );
 }
 
-export default function AdminSettings() {
-  const queryClient = useQueryClient();
+type LinksSettings = { channels: Channel[]; bots: { telegram: string; whatsapp: string }; saved: boolean };
 
-  const lock = useMutation({
-    mutationFn: () => api("/api/admin/unlock", undefined, "DELETE"),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: adminStatusKey }),
+/** Support channels and bot links, shown on the website (header, footer, contact section) and in both bots. */
+function SupportChannelsCard() {
+  const queryClient = useQueryClient();
+  const { data } = useQuery({ queryKey: ["admin-links"], queryFn: () => api<LinksSettings>("/api/admin/settings/links") });
+  return data ? <SupportChannelsForm key={JSON.stringify(data)} initial={data} onSaved={() => queryClient.invalidateQueries({ queryKey: ["admin-links"] })} /> : null;
+}
+
+const newId = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+function SupportChannelsForm({ initial, onSaved }: { initial: LinksSettings; onSaved: () => void }) {
+  const [channels, setChannels] = useState(initial.channels);
+  const [bots, setBots] = useState(initial.bots);
+
+  const update = (i: number, patch: Partial<Channel>) => setChannels((list) => list.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  const move = (i: number, by: number) =>
+    setChannels((list) => {
+      const next = [...list];
+      [next[i], next[i + by]] = [next[i + by], next[i]];
+      return next;
+    });
+  const setType = (i: number, type: ChannelType) => {
+    const c = channels[i];
+    // Keep a custom label; replace one that was just the old type's name.
+    update(i, { type, label: !c.label || c.label === CHANNEL_INFO[c.type].name ? CHANNEL_INFO[type].name : c.label });
+  };
+  const add = () =>
+    setChannels((list) => [...list, { id: newId(), type: "whatsapp", label: CHANNEL_INFO.whatsapp.name, value: "", note: "", enabled: true }]);
+
+  const problems = channels.filter((c) => !c.label.trim() || (c.enabled && !channelHref(c.type, c.value))).length;
+  const botProblem = (["telegram", "whatsapp"] as const).some((k) => bots[k].trim() && !botHref(bots[k]));
+  const changed = JSON.stringify({ channels, bots }) !== JSON.stringify({ channels: initial.channels, bots: initial.bots });
+
+  const save = useMutation({
+    mutationFn: () => api("/api/admin/settings/links", { channels, bots }, "PATCH"),
+    onSuccess: () => {
+      toast.success("Support channels saved. The website and bots show them within a few minutes.");
+      onSaved();
+    },
+    onError: (e: Error) => toast.error(e.message),
   });
 
   return (
-    <div className="max-w-xl">
+    <Card>
+      <p className="text-lg font-bold">Support channels</p>
+      <p className="mt-1 text-sm text-muted">
+        Shown in the website&apos;s header, footer and contact section, and on the Help and Support screens of both bots, in this order. The first
+        WhatsApp channel also gets the floating &quot;Chat with us&quot; button.
+        {!initial.saved && " You haven't saved yet, so these come from the old environment settings."}
+      </p>
+
+      <div className="mt-5 space-y-3">
+        {channels.length === 0 && <p className="rounded-2xl border border-dashed border-border p-4 text-sm text-muted">No channels yet. Add one below.</p>}
+        {channels.map((c, i) => {
+          const href = channelHref(c.type, c.value);
+          return (
+            <div key={c.id} className={`rounded-2xl border border-border p-4 ${c.enabled ? "" : "opacity-60"}`}>
+              <div className="flex flex-wrap items-center gap-2">
+                <ChannelIcon type={c.type} />
+                <Select
+                  aria-label="Channel type"
+                  size="sm"
+                  className="w-44"
+                  value={c.type}
+                  onChange={(v) => setType(i, v as ChannelType)}
+                  options={CHANNEL_TYPES.map((t) => ({ value: t, label: CHANNEL_INFO[t].name }))}
+                />
+                <div className="ml-auto flex items-center gap-1">
+                  <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="rounded-full p-1.5 hover:bg-surface disabled:opacity-30">
+                    <HugeiconsIcon icon={ArrowUp01Icon} size={16} />
+                  </button>
+                  <button type="button" aria-label="Move down" disabled={i === channels.length - 1} onClick={() => move(i, 1)} className="rounded-full p-1.5 hover:bg-surface disabled:opacity-30">
+                    <HugeiconsIcon icon={ArrowDown01Icon} size={16} />
+                  </button>
+                  <button type="button" aria-label="Remove" onClick={() => setChannels((list) => list.filter((_, j) => j !== i))} className="rounded-full p-1.5 text-red-500 hover:bg-red-500/10">
+                    <HugeiconsIcon icon={Delete02Icon} size={16} />
+                  </button>
+                </div>
+              </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor={`ch-label-${c.id}`} className="mb-1.5 block text-xs font-medium">Label</label>
+                  <input id={`ch-label-${c.id}`} value={c.label} maxLength={40} onChange={(e) => update(i, { label: e.target.value })} placeholder="Chat on WhatsApp" className={inputCls} />
+                </div>
+                <div>
+                  <label htmlFor={`ch-value-${c.id}`} className="mb-1.5 block text-xs font-medium">
+                    {c.type === "email" ? "Email address" : c.type === "phone" ? "Phone number" : "Link, handle or number"}
+                  </label>
+                  <input id={`ch-value-${c.id}`} value={c.value} maxLength={200} onChange={(e) => update(i, { value: e.target.value })} placeholder={CHANNEL_INFO[c.type].placeholder} className={inputCls} />
+                </div>
+              </div>
+              <p className={`mt-1 truncate px-1 text-xs ${href ? "text-muted" : "text-red-500"}`}>
+                {href ? `Opens ${href}` : c.value.trim() ? `Not a valid ${CHANNEL_INFO[c.type].name} ${c.type === "email" ? "address" : "link"}` : "Required"}
+              </p>
+              {!c.label.trim() && <p className="px-1 text-xs text-red-500">Add a label.</p>}
+              <div className="mt-3">
+                <label htmlFor={`ch-note-${c.id}`} className="mb-1.5 block text-xs font-medium">Short note (optional)</label>
+                <input id={`ch-note-${c.id}`} value={c.note} maxLength={80} onChange={(e) => update(i, { note: e.target.value })} placeholder="Fastest for quick questions" className={inputCls} />
+              </div>
+              <div className="mt-3">
+                <Toggle on={c.enabled} onChange={(v) => update(i, { enabled: v })} label={c.enabled ? "Shown" : "Hidden"} />
+              </div>
+            </div>
+          );
+        })}
+        <button type="button" disabled={channels.length >= MAX_CHANNELS} onClick={add} className={`${smallBtn} inline-flex items-center gap-1.5`}>
+          <HugeiconsIcon icon={Add01Icon} size={14} />
+          Add channel
+        </button>
+      </div>
+
+      <div className="mt-6 border-t border-border pt-5">
+        <p className="font-bold">Bot links</p>
+        <p className="mt-1 text-sm text-muted">
+          Used for the bot buttons on the website and the referral links. Leave one empty to hide that bot everywhere.
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {(
+            [
+              ["telegram", "Telegram bot", "https://t.me/YourBot"],
+              ["whatsapp", "WhatsApp bot", "https://wa.me/234…"],
+            ] as const
+          ).map(([k, label, ph]) => (
+            <div key={k}>
+              <label htmlFor={`bot-${k}`} className="mb-1.5 block text-xs font-medium">{label}</label>
+              <input id={`bot-${k}`} value={bots[k]} maxLength={200} onChange={(e) => setBots((b) => ({ ...b, [k]: e.target.value }))} placeholder={ph} className={inputCls} />
+              {bots[k].trim() && !botHref(bots[k]) && <p className="mt-1 px-1 text-xs text-red-500">Must start with https://</p>}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          disabled={!changed || problems > 0 || botProblem || save.isPending}
+          onClick={() => save.mutate()}
+          className="rounded-full bg-ink px-6 py-3 text-sm font-semibold text-ink-foreground disabled:opacity-50"
+        >
+          {save.isPending ? "Saving…" : "Save support channels"}
+        </button>
+        {problems > 0 && <p className="text-xs text-red-500">Fix or hide the {problems === 1 ? "channel" : `${problems} channels`} marked in red.</p>}
+      </div>
+    </Card>
+  );
+}
+
+const TABS = [
+  { id: "general", label: "General" },
+  { id: "pricing", label: "Exchange rates" },
+  { id: "rewards", label: "Bonuses & referrals" },
+  { id: "support", label: "Support channels" },
+  { id: "api", label: "Developer API" },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
+
+export default function AdminSettings() {
+  // The open tab is kept in the URL hash (#support…) so a reload or a shared link opens the same one.
+  const [tab, setTab] = useState<TabId>("general");
+  useEffect(() => {
+    const fromHash = TABS.find((t) => `#${t.id}` === window.location.hash)?.id;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (fromHash) setTab(fromHash);
+  }, []);
+  const open = (id: TabId) => {
+    setTab(id);
+    history.replaceState(null, "", `#${id}`);
+  };
+
+  return (
+    <div className="max-w-2xl">
       <PageHeader
         title="Settings"
         subtitle="Admin security and platform settings. Signed-in admins must also enter a 5-digit code we email to them to open the dashboard."
       />
 
-      <Card>
-        <p className="text-lg font-bold">Lock the dashboard</p>
-        <p className="mt-1 text-sm text-muted">
-          Unlocked sessions last 8 hours. Lock now if you&apos;re stepping away from a shared device. Next time you open the dashboard we&apos;ll email you a new code.
-        </p>
-        <button type="button" disabled={lock.isPending} onClick={() => lock.mutate()} className={`${smallBtn} mt-4`}>
-          Lock now
-        </button>
-      </Card>
+      <div className="no-scrollbar mb-5 flex gap-1 overflow-x-auto rounded-full border border-border bg-surface p-1" role="tablist" aria-label="Settings sections">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => open(t.id)}
+            className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition ${
+              tab === t.id ? "bg-background shadow-sm" : "text-muted hover:text-foreground"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
-      <ExchangeRatesCard />
-      <SignupBonusCard />
-      <ReferralsCard />
-      <ApiSettingsCard />
+      <div role="tabpanel" className="[&>*:first-child]:mt-0">
+        {tab === "general" && <GeneralTab />}
+        {tab === "pricing" && <ExchangeRatesCard />}
+        {tab === "rewards" && (
+          <>
+            <SignupBonusCard />
+            <ReferralsCard />
+          </>
+        )}
+        {tab === "support" && <SupportChannelsCard />}
+        {tab === "api" && <ApiSettingsCard />}
+      </div>
     </div>
+  );
+}
+
+function GeneralTab() {
+  const queryClient = useQueryClient();
+  const lock = useMutation({
+    mutationFn: () => api("/api/admin/unlock", undefined, "DELETE"),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: adminStatusKey }),
+  });
+  return (
+    <Card>
+      <p className="text-lg font-bold">Lock the dashboard</p>
+      <p className="mt-1 text-sm text-muted">
+        Unlocked sessions last 8 hours. Lock now if you&apos;re stepping away from a shared device. Next time you open the dashboard we&apos;ll email you a new code.
+      </p>
+      <button type="button" disabled={lock.isPending} onClick={() => lock.mutate()} className={`${smallBtn} mt-4`}>
+        Lock now
+      </button>
+    </Card>
   );
 }
