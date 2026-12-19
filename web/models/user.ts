@@ -17,6 +17,12 @@ const userSchema = new mongoose.Schema(
     referralRewardedAt: { type: Date }, // set once, when the referrer was paid for this user
     referralRewardKobo: { type: Number, min: 0 }, // what the referrer earned for this user
     referralWelcomeKobo: { type: Number, min: 0 }, // extra welcome bonus this user got for using a code (info only)
+    referralCommissionKobo: { type: Number, min: 0 }, // total % commission their referrer has earned from this user (for the cap)
+    referralTopupBonusAt: { type: Date }, // set once, at this user's first top-up after being referred
+    referralTopupBonusKobo: { type: Number, min: 0 }, // the % bonus they got on that first top-up
+    // Partner (influencer) rates for people this user invites. Unset = the default in Admin → Settings.
+    partnerCommissionPercent: { type: Number, min: 0, max: 50 },
+    partnerTopupBonusPercent: { type: Number, min: 0, max: 100 },
   },
   { timestamps: true },
 );

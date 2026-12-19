@@ -2,7 +2,7 @@ import { z } from "zod";
 import { jsonError } from "@/lib/api";
 import { logAudit } from "@/lib/audit";
 import { handleAuthError, requireAdmin } from "@/lib/current-user";
-import { REFERRAL_TRIGGERS, getReferralSettings, setReferralSettings } from "@/lib/settings";
+import { COMMISSION_BASES, REFERRAL_TRIGGERS, getReferralSettings, setReferralSettings } from "@/lib/settings";
 
 /** Referral programme: on/off, when the referrer is paid, and the amounts. */
 export async function GET() {
@@ -20,6 +20,12 @@ const schema = z.object({
   referrerBonusNaira: z.number().min(0).max(100_000, "At most ₦100,000"),
   refereeBonusNaira: z.number().min(0).max(100_000, "At most ₦100,000"),
   minTopupNaira: z.number().min(0).max(10_000_000, "At most ₦10,000,000"),
+  commissionPercent: z.number().min(0).max(50, "Commission is at most 50%"),
+  commissionBasis: z.enum(COMMISSION_BASES),
+  commissionDays: z.number().int().min(0).max(3650, "At most 3,650 days"),
+  commissionCapNaira: z.number().min(0).max(10_000_000, "At most ₦10,000,000"),
+  firstTopupBonusPercent: z.number().min(0).max(100, "The first top-up bonus is at most 100%"),
+  firstTopupBonusCapNaira: z.number().min(0).max(10_000_000, "At most ₦10,000,000"),
 });
 
 export async function PATCH(request: Request) {

@@ -1,5 +1,6 @@
 import { numberExpiresAt } from "@/lib/numbers";
 import { numbersClient, smmClient } from "@/lib/providers/registry";
+import { afterOrderFinal } from "@/lib/referrals";
 import { refundOrder } from "@/lib/wallet";
 import { emitOrderEvent } from "@/lib/webhooks";
 import type { HydratedDocument } from "mongoose";
@@ -34,7 +35,9 @@ export async function syncOrder(order: OrderDocument) {
       const status = s.status.toLowerCase();
       const progress = { providerStatus: s.status, remains: s.remains };
       if (status === "completed") {
-        return (await markCompleted(order, progress)).order;
+        const { won, order: fresh } = await markCompleted(order, progress);
+        if (won) await afterOrderFinal(order._id); // % commission on purchases (never throws)
+        return fresh;
       }
       if (status === "canceled" || status === "cancelled") {
         order.meta = { ...(order.meta as object), ...progress };
@@ -47,7 +50,10 @@ export async function syncOrder(order: OrderDocument) {
         const remains = Math.min(s.remains ?? 0, qty);
         // Partly delivered: completed, and the undelivered part refunded (that refund emits order.partial).
         const { won, order: fresh } = await markCompleted(order, progress, { emit: false });
-        if (won) await refundOrder(order._id, Math.floor((order.price * remains) / qty));
+        if (won) {
+          await refundOrder(order._id, Math.floor((order.price * remains) / qty));
+          await afterOrderFinal(order._id); // on the part that was delivered
+        }
         return (await Order.findById(order._id)) ?? fresh;
       }
       order.meta = { ...(order.meta as object), ...progress };
@@ -57,7 +63,10 @@ export async function syncOrder(order: OrderDocument) {
       const externalId = order.externalId;
       const complete = async (code: string | undefined) => {
         const { won, order: fresh } = await markCompleted(order, { code });
-        if (won) client.setStatus(externalId, 6).catch(() => {});
+        if (won) {
+          client.setStatus(externalId, 6).catch(() => {});
+          await afterOrderFinal(order._id);
+        }
         return fresh;
       };
 

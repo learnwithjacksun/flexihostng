@@ -1,7 +1,7 @@
 import mongoose, { type HydratedDocument } from "mongoose";
 import type { OrderDoc } from "@/models/order";
 import { connectDB } from "@/lib/mongodb";
-import { rewardReferrer } from "@/lib/referrals";
+import { afterTopup } from "@/lib/referrals";
 import { type RefundReason, emitOrderEvent } from "@/lib/webhooks";
 import { Transaction } from "@/models/transaction";
 import { User } from "@/models/user";
@@ -53,9 +53,9 @@ export async function creditTopup(
       result = "credited";
       credited = { userId: flipped.userId, amount: flipped.amount };
     });
-    // After the top-up is safely credited: pay this user's referrer if top-ups are the trigger (never throws).
+    // After the top-up is safely credited: referral rewards, the first top-up bonus and % commission (never throws).
     const c = credited as { userId: mongoose.Types.ObjectId; amount: number } | null; // set inside the callback
-    if (c) await rewardReferrer(c.userId, "topup", { topupKobo: c.amount });
+    if (c) await afterTopup(c.userId, c.amount, reference);
     return result;
   } finally {
     await session.endSession();

@@ -73,6 +73,8 @@ export async function setApiSettings(value: ApiSettings) {
 
 export const REFERRAL_TRIGGERS = ["signup", "topup", "first_purchase"] as const;
 export type ReferralTrigger = (typeof REFERRAL_TRIGGERS)[number];
+export const COMMISSION_BASES = ["topup", "purchase"] as const;
+export type CommissionBasis = (typeof COMMISSION_BASES)[number];
 
 export type ReferralSettings = {
   enabled: boolean;
@@ -84,6 +86,22 @@ export type ReferralSettings = {
   refereeBonusNaira: number;
   /** Only for the "topup" trigger. */
   minTopupNaira: number;
+
+  // ---- Percentage commission (on top of the fixed reward) ----
+  /** % of what each invited person tops up or spends, paid to their referrer. 0 = off. A user's partner rate overrides it. */
+  commissionPercent: number;
+  /** "topup": on each successful top-up. "purchase": on each finished order, after any refund. */
+  commissionBasis: CommissionBasis;
+  /** Only for this many days after the invited person signed up. 0 = for as long as they use the site. */
+  commissionDays: number;
+  /** Most a referrer can earn in commission from one invited person. 0 = no limit. */
+  commissionCapNaira: number;
+
+  // ---- Bonus for the invited person ----
+  /** % extra on the invited person's first top-up. 0 = none. A referrer's partner rate overrides it. */
+  firstTopupBonusPercent: number;
+  /** Most that bonus can be. 0 = no limit. */
+  firstTopupBonusCapNaira: number;
 };
 
 export const DEFAULT_REFERRAL_SETTINGS: ReferralSettings = {
@@ -92,6 +110,12 @@ export const DEFAULT_REFERRAL_SETTINGS: ReferralSettings = {
   referrerBonusNaira: 500,
   refereeBonusNaira: 0,
   minTopupNaira: 1000,
+  commissionPercent: 0,
+  commissionBasis: "topup",
+  commissionDays: 90,
+  commissionCapNaira: 0,
+  firstTopupBonusPercent: 0,
+  firstTopupBonusCapNaira: 0,
 };
 
 let referralCache: { at: number; value: ReferralSettings } | null = null;
@@ -113,6 +137,12 @@ export async function getReferralSettings(): Promise<ReferralSettings> {
     referrerBonusNaira: num(v.referrerBonusNaira, d.referrerBonusNaira),
     refereeBonusNaira: num(v.refereeBonusNaira, d.refereeBonusNaira),
     minTopupNaira: num(v.minTopupNaira, d.minTopupNaira),
+    commissionPercent: Math.min(num(v.commissionPercent, d.commissionPercent), 50),
+    commissionBasis: COMMISSION_BASES.includes(v.commissionBasis as CommissionBasis) ? (v.commissionBasis as CommissionBasis) : d.commissionBasis,
+    commissionDays: Math.floor(num(v.commissionDays, d.commissionDays)),
+    commissionCapNaira: num(v.commissionCapNaira, d.commissionCapNaira),
+    firstTopupBonusPercent: Math.min(num(v.firstTopupBonusPercent, d.firstTopupBonusPercent), 100),
+    firstTopupBonusCapNaira: num(v.firstTopupBonusCapNaira, d.firstTopupBonusCapNaira),
   };
   referralCache = { at: Date.now(), value };
   return value;

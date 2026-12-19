@@ -153,6 +153,12 @@ type ReferralSettings = {
   referrerBonusNaira: number;
   refereeBonusNaira: number;
   minTopupNaira: number;
+  commissionPercent: number;
+  commissionBasis: "topup" | "purchase";
+  commissionDays: number;
+  commissionCapNaira: number;
+  firstTopupBonusPercent: number;
+  firstTopupBonusCapNaira: number;
 };
 
 /** Referral programme: when the referrer is paid, and how much each side gets. */
@@ -168,6 +174,11 @@ const wholeNaira = (v: string, max: number) => {
   const n = Number(v);
   return v !== "" && Number.isInteger(n) && n >= 0 && n <= max;
 };
+/** Up to 2 decimals, 0 to max. */
+const percentOk = (v: string, max: number) => {
+  const n = Number(v);
+  return v !== "" && /^\d+(\.\d{1,2})?$/.test(v) && n >= 0 && n <= max;
+};
 
 function ReferralsForm({ initial, onSaved }: { initial: ReferralSettings; onSaved: () => void }) {
   const [enabled, setEnabled] = useState(initial.enabled);
@@ -175,12 +186,38 @@ function ReferralsForm({ initial, onSaved }: { initial: ReferralSettings; onSave
   const [referrer, setReferrer] = useState(String(initial.referrerBonusNaira));
   const [referee, setReferee] = useState(String(initial.refereeBonusNaira));
   const [minTopup, setMinTopup] = useState(String(initial.minTopupNaira));
-  const valid = wholeNaira(referrer, 100_000) && wholeNaira(referee, 100_000) && wholeNaira(minTopup, 10_000_000);
+  const [commission, setCommission] = useState(String(initial.commissionPercent));
+  const [basis, setBasis] = useState(initial.commissionBasis);
+  const [days, setDays] = useState(String(initial.commissionDays));
+  const [cap, setCap] = useState(String(initial.commissionCapNaira));
+  const [topupBonus, setTopupBonus] = useState(String(initial.firstTopupBonusPercent));
+  const [topupBonusCap, setTopupBonusCap] = useState(String(initial.firstTopupBonusCapNaira));
+  const valid =
+    wholeNaira(referrer, 100_000) &&
+    wholeNaira(referee, 100_000) &&
+    wholeNaira(minTopup, 10_000_000) &&
+    percentOk(commission, 50) &&
+    wholeNaira(days, 3650) &&
+    wholeNaira(cap, 10_000_000) &&
+    percentOk(topupBonus, 100) &&
+    wholeNaira(topupBonusCap, 10_000_000);
   const save = useMutation({
     mutationFn: () =>
       api(
         "/api/admin/settings/referrals",
-        { enabled, trigger, referrerBonusNaira: Number(referrer), refereeBonusNaira: Number(referee), minTopupNaira: Number(minTopup) },
+        {
+          enabled,
+          trigger,
+          referrerBonusNaira: Number(referrer),
+          refereeBonusNaira: Number(referee),
+          minTopupNaira: Number(minTopup),
+          commissionPercent: Number(commission),
+          commissionBasis: basis,
+          commissionDays: Number(days),
+          commissionCapNaira: Number(cap),
+          firstTopupBonusPercent: Number(topupBonus),
+          firstTopupBonusCapNaira: Number(topupBonusCap),
+        },
         "PATCH",
       ),
     onSuccess: () => {
@@ -190,6 +227,8 @@ function ReferralsForm({ initial, onSaved }: { initial: ReferralSettings; onSave
     onError: (e: Error) => toast.error(e.message),
   });
   const digits = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => set(e.target.value.replace(/\D/g, ""));
+  const decimal = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => set(e.target.value.replace(/[^\d.]/g, ""));
+  const sub = "mt-2 border-t border-border pt-5";
   return (
     <Card className="mt-5">
       <p className="text-lg font-bold">Referrals</p>
@@ -231,7 +270,71 @@ function ReferralsForm({ initial, onSaved }: { initial: ReferralSettings; onSave
             <p className="mt-1 px-1 text-xs text-muted">Extra for the new user, on top of the sign-up bonus. 0 for none.</p>
           </div>
         </div>
-        {!valid && <p className="px-1 text-xs text-red-500">Bonuses are whole naira up to ₦100,000; the minimum top-up up to ₦10,000,000.</p>}
+
+        <div className={sub}>
+          <p className="font-bold">Percentage commission</p>
+          <p className="mt-1 text-xs text-muted">
+            On top of the fixed reward, the referrer earns a share of what each invited person brings in. Good for influencers: give someone a higher
+            rate on their page in Admin → Users. 0 turns it off.
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="ref-pct" className="mb-2 block text-sm font-medium">Commission (%)</label>
+              <input id="ref-pct" inputMode="decimal" value={commission} onChange={decimal(setCommission)} className={`${inputCls} max-w-40`} />
+              <p className="mt-1 px-1 text-xs text-muted">Default for everyone, up to 50%.</p>
+            </div>
+            <div>
+              <p className="mb-2 text-sm font-medium">Paid on</p>
+              <Select
+                aria-label="Commission is paid on"
+                value={basis}
+                onChange={(v) => setBasis(v as ReferralSettings["commissionBasis"])}
+                options={[
+                  { value: "topup", label: "Every top-up they make" },
+                  { value: "purchase", label: "Every order they complete" },
+                ]}
+              />
+              <p className="mt-1 px-1 text-xs text-muted">
+                {basis === "purchase" ? "Paid when an order finishes, on the amount kept after any refund." : "Paid the moment a top-up succeeds."}
+              </p>
+            </div>
+            <div>
+              <label htmlFor="ref-days" className="mb-2 block text-sm font-medium">For how long (days)</label>
+              <input id="ref-days" inputMode="numeric" value={days} onChange={digits(setDays)} className={`${inputCls} max-w-40`} />
+              <p className="mt-1 px-1 text-xs text-muted">Counted from when the invited person signed up. 0 = forever.</p>
+            </div>
+            <div>
+              <label htmlFor="ref-cap" className="mb-2 block text-sm font-medium">Most per invited person (₦)</label>
+              <input id="ref-cap" inputMode="numeric" value={cap} onChange={digits(setCap)} className={`${inputCls} max-w-40`} />
+              <p className="mt-1 px-1 text-xs text-muted">Total commission from one person. 0 = no limit.</p>
+            </div>
+          </div>
+        </div>
+
+        <div className={sub}>
+          <p className="font-bold">First top-up bonus for the invited person</p>
+          <p className="mt-1 text-xs text-muted">
+            Extra wallet credit on their first top-up after signing up with a code, e.g. &quot;use my code and get 10% extra&quot;. 0 turns it off.
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="ref-tb" className="mb-2 block text-sm font-medium">Bonus (%)</label>
+              <input id="ref-tb" inputMode="decimal" value={topupBonus} onChange={decimal(setTopupBonus)} className={`${inputCls} max-w-40`} />
+            </div>
+            <div>
+              <label htmlFor="ref-tbcap" className="mb-2 block text-sm font-medium">Most it can be (₦)</label>
+              <input id="ref-tbcap" inputMode="numeric" value={topupBonusCap} onChange={digits(setTopupBonusCap)} className={`${inputCls} max-w-40`} />
+              <p className="mt-1 px-1 text-xs text-muted">0 = no limit.</p>
+            </div>
+          </div>
+        </div>
+
+        {!valid && (
+          <p className="px-1 text-xs text-red-500">
+            Bonuses are whole naira up to ₦100,000, limits up to ₦10,000,000 and 3,650 days, commission up to 50% and the top-up bonus up to 100%
+            (at most 2 decimals).
+          </p>
+        )}
         <button type="button" disabled={!valid || save.isPending} onClick={() => save.mutate()} className="rounded-full bg-ink px-6 py-3 text-sm font-semibold text-ink-foreground disabled:opacity-50">
           {save.isPending ? "Saving…" : "Save referral settings"}
         </button>

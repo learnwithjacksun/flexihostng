@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
-import { Badge, Card, smallBtn, when } from "@/components/admin/ui";
+import { Badge, Card, inputCls, smallBtn, when } from "@/components/admin/ui";
 import { DataTable, FilterBar, toQuery } from "@/components/admin/data-table";
 import OrdersTable from "@/components/admin/orders-tab";
 import CopyButton from "@/components/ui/copy-button";
@@ -17,7 +17,15 @@ import { txColumns, txFilters, type TxResp } from "@/components/admin/tx-columns
 
 type Detail = {
   user: { id: string; email: string; phone: string | null; balance: number; role: string; suspended: boolean; createdAt: string };
-  referral?: { code: string | null; referredBy: { id: string; email: string } | null; rewardKobo: number | null; invited: number };
+  referral?: {
+    code: string | null;
+    referredBy: { id: string; email: string } | null;
+    rewardKobo: number | null;
+    invited: number;
+    partnerCommissionPercent: number | null;
+    partnerTopupBonusPercent: number | null;
+    commissionEarnedKobo: number;
+  };
   stats: { totalTopups: number; topupCount: number; totalSpent: number; orderCount: number };
   api: {
     enabled: boolean;
@@ -247,6 +255,64 @@ function UserTransactions({ userId }: { userId: string }) {
   );
 }
 
+/**
+ * Partner (influencer) rates: what this user earns from the people they invite, and what those people get on their
+ * first top-up. Empty uses the default from Admin → Settings → Bonuses & referrals.
+ */
+function PartnerPanel({ userId, referral, onDone }: { userId: string; referral: NonNullable<Detail["referral"]>; onDone: () => void }) {
+  const show = (v: number | null) => (v === null ? "" : String(v));
+  const [commission, setCommission] = useState(show(referral.partnerCommissionPercent));
+  const [bonus, setBonus] = useState(show(referral.partnerTopupBonusPercent));
+  const ok = (v: string, max: number) => v === "" || (/^\d+(\.\d{1,2})?$/.test(v) && Number(v) <= max);
+  const valid = ok(commission, 50) && ok(bonus, 100);
+  const changed = commission !== show(referral.partnerCommissionPercent) || bonus !== show(referral.partnerTopupBonusPercent);
+  const save = useMutation({
+    mutationFn: () =>
+      api(
+        `/api/admin/users/${userId}`,
+        {
+          partnerCommissionPercent: commission === "" ? null : Number(commission),
+          partnerTopupBonusPercent: bonus === "" ? null : Number(bonus),
+        },
+        "PATCH",
+      ),
+    onSuccess: () => {
+      toast.success("Partner rates saved");
+      onDone();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const isPartner = referral.partnerCommissionPercent !== null || referral.partnerTopupBonusPercent !== null;
+  const decimal = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => set(e.target.value.replace(/[^\d.]/g, ""));
+
+  return (
+    <Card>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-lg font-bold">Partner rates</p>
+        {isPartner && <Badge tone="brand">Partner</Badge>}
+      </div>
+      <p className="mt-1 text-xs text-muted">
+        For influencers and promoters. Leave a field empty to use the default from Settings. Commission earned so far:{" "}
+        <b className="text-foreground">{formatNaira(referral.commissionEarnedKobo)}</b>.
+      </p>
+      <div className="mt-4 space-y-3">
+        <div>
+          <label htmlFor="partner-commission" className="mb-1.5 block text-xs font-medium">Their commission (%)</label>
+          <input id="partner-commission" inputMode="decimal" placeholder="Default" value={commission} onChange={decimal(setCommission)} className={`${inputCls} max-w-40`} />
+        </div>
+        <div>
+          <label htmlFor="partner-bonus" className="mb-1.5 block text-xs font-medium">First top-up bonus for people they invite (%)</label>
+          <input id="partner-bonus" inputMode="decimal" placeholder="Default" value={bonus} onChange={decimal(setBonus)} className={`${inputCls} max-w-40`} />
+        </div>
+        {!valid && <p className="px-1 text-xs text-red-500">Commission up to 50%, bonus up to 100%, at most 2 decimals.</p>}
+        <button type="button" disabled={!valid || !changed || save.isPending} onClick={() => save.mutate()} className={smallBtn}>
+          {save.isPending ? "Saving…" : "Save partner rates"}
+        </button>
+      </div>
+    </Card>
+  );
+}
+
 function UserDetails({ id }: { id: string }) {
   const queryClient = useQueryClient();
   const { data: me } = useMe();
@@ -352,6 +418,14 @@ function UserDetails({ id }: { id: string }) {
         <div className="space-y-6">
           <BalancePanel user={u} onDone={refresh} />
           <ApiPanel user={u} api={data.api} onDone={refresh} />
+          {data.referral && (
+            <PartnerPanel
+              key={`${data.referral.partnerCommissionPercent}-${data.referral.partnerTopupBonusPercent}`}
+              userId={u.id}
+              referral={data.referral}
+              onDone={refresh}
+            />
+          )}
         </div>
 
         <div className="min-w-0">

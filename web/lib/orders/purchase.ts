@@ -1,7 +1,7 @@
 import type { HydratedDocument, Types } from "mongoose";
 import { newReference } from "@/lib/api";
 import { encrypt } from "@/lib/crypto";
-import { rewardReferrer } from "@/lib/referrals";
+import { afterOrderFinal, rewardReferrer } from "@/lib/referrals";
 import { connectDB } from "@/lib/mongodb";
 import { NUMBER_TTL_MS } from "@/lib/numbers";
 import { numberNames } from "@/lib/numbers-catalog";
@@ -119,7 +119,10 @@ async function placeOrder(
     throw new OrderError("provider_error", messages.failed(e.message), 502, String(order._id));
   }
 
-  if (order.status === "completed") await emitOrderEvent(order, "order.completed");
+  if (order.status === "completed") {
+    await emitOrderEvent(order, "order.completed");
+    await afterOrderFinal(order._id); // delivered on the spot (accounts): % commission on purchases
+  }
   // A successful purchase pays this user's referrer if "first purchase" is the trigger (once; never throws).
   await rewardReferrer(user._id, "first_purchase");
   return { order, replayed: false };

@@ -35,6 +35,10 @@ export async function GET(_req: Request, { params }: Ctx) {
       user.referredBy ? User.findById(user.referredBy, { email: 1 }).lean() : null,
       User.countDocuments({ referredBy: user._id }),
     ]);
+    const commission = await Transaction.aggregate<{ total: number }>([
+      { $match: { userId: user._id, type: "referral", reference: /^COM-/ } },
+      { $group: { _id: null, total: { $sum: "$amount" } } },
+    ]);
 
     return Response.json({
       user: {
@@ -51,6 +55,10 @@ export async function GET(_req: Request, { params }: Ctx) {
         referredBy: referrer ? { id: String(referrer._id), email: referrer.email } : null,
         rewardKobo: user.referralRewardedAt ? (user.referralRewardKobo ?? 0) : null,
         invited,
+        // Partner (influencer) rates for people this user invites; null = the defaults.
+        partnerCommissionPercent: user.partnerCommissionPercent ?? null,
+        partnerTopupBonusPercent: user.partnerTopupBonusPercent ?? null,
+        commissionEarnedKobo: commission[0]?.total ?? 0,
       },
       api: {
         enabled: user.apiEnabled !== false,
@@ -75,6 +83,9 @@ const patchBody = z.object({
   role: z.enum(["user", "admin"]).optional(),
   suspended: z.boolean().optional(),
   apiEnabled: z.boolean().optional(),
+  // null clears the partner rate, so the default applies again.
+  partnerCommissionPercent: z.number().min(0).max(50).nullable().optional(),
+  partnerTopupBonusPercent: z.number().min(0).max(100).nullable().optional(),
 });
 
 export async function PATCH(request: Request, { params }: Ctx) {
@@ -90,12 +101,22 @@ export async function PATCH(request: Request, { params }: Ctx) {
       return jsonError("You can't demote or suspend your own account");
     }
 
-    const user = await User.findByIdAndUpdate(id, parsed.data, { new: true }).catch(() => null);
+    const { partnerCommissionPercent, partnerTopupBonusPercent, ...rest } = parsed.data;
+    const $set: Record<string, unknown> = { ...rest };
+    const $unset: Record<string, 1> = {};
+    for (const [k, v] of [["partnerCommissionPercent", partnerCommissionPercent], ["partnerTopupBonusPercent", partnerTopupBonusPercent]] as const) {
+      if (v === null) $unset[k] = 1;
+      else if (v !== undefined) $set[k] = v;
+    }
+    const user = await User.findByIdAndUpdate(id, { $set, ...(Object.keys($unset).length ? { $unset } : {}) }, { new: true }).catch(() => null);
     if (!user) return jsonError("User not found", 404);
 
     if (parsed.data.role) await logAudit(admin.email, `user.role_${parsed.data.role}`, user.email);
     if (parsed.data.suspended !== undefined) {
       await logAudit(admin.email, parsed.data.suspended ? "user.suspend" : "user.unsuspend", user.email);
+    }
+    if (partnerCommissionPercent !== undefined || partnerTopupBonusPercent !== undefined) {
+      await logAudit(admin.email, "user.partner_rates", user.email, { partnerCommissionPercent, partnerTopupBonusPercent });
     }
     if (parsed.data.apiEnabled !== undefined) {
       await logAudit(admin.email, parsed.data.apiEnabled ? "user.api_on" : "user.api_off", user.email);
