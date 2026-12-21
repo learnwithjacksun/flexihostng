@@ -29,7 +29,13 @@ export async function GET(request: Request) {
         { $match: { earned: { $gt: 0 } } },
         { $group: { _id: null, paid: { $sum: 1 }, kobo: { $sum: "$earned" } } },
       ]),
-      User.findById(user._id, { partnerCommissionPercent: 1, partnerTopupBonusPercent: 1 }).lean(),
+      User.findById(user._id, {
+        partner: 1,
+        partnerCommissionPercent: 1,
+        partnerTopupBonusPercent: 1,
+        partnerLockedBonusNaira: 1,
+        partnerUnlockTargetNaira: 1,
+      }).lean(),
     ]);
 
     const { bots } = await getSiteLinks();

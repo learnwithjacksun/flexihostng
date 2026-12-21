@@ -1,7 +1,7 @@
 import { OTP_MAX_ATTEMPTS, hashOtp, safeEqual } from "@/lib/auth";
 import { adminEmails } from "@/lib/current-user";
 import { connectDB } from "@/lib/mongodb";
-import { normalizeReferralCode, resolveReferrer, rewardReferrer } from "@/lib/referrals";
+import { normalizeReferralCode, ratesFor, resolveReferrer, rewardReferrer } from "@/lib/referrals";
 import { getReferralSettings, getSignupBonusKobo } from "@/lib/settings";
 import { Transaction } from "@/models/transaction";
 import { Otp } from "@/models/otp";
@@ -41,7 +41,13 @@ export async function consumeOtp(email: string, code: string, opts: { ref?: stri
   const refCode = normalizeReferralCode(opts.ref);
   const referral = await getReferralSettings();
   const referrer = refCode && referral.enabled ? await resolveReferrer(refCode) : null;
-  const welcomeKobo = referrer ? Math.round(referral.refereeBonusNaira * 100) : 0;
+  // A normal code gives the instant welcome bonus. An influencer's code gives their bonus instead, locked until
+  // the new user has spent or deposited the target (recorded now, so later admin changes don't move the goalposts).
+  const rates = referrer ? ratesFor(referral, referrer) : null;
+  const influencerKobo = rates?.influencer ? Math.round(rates.lockedBonusNaira * 100) : 0;
+  const targetKobo = rates?.influencer ? Math.round(rates.unlockTargetNaira * 100) : 0;
+  const lockedKobo = influencerKobo > 0 && targetKobo > 0 ? influencerKobo : 0;
+  const welcomeKobo = !referrer ? 0 : rates?.influencer ? (lockedKobo ? 0 : influencerKobo) : Math.round(referral.refereeBonusNaira * 100);
   const startKobo = bonusKobo + welcomeKobo;
   const created = await User.findOneAndUpdate(
     { email },
@@ -52,6 +58,7 @@ export async function consumeOtp(email: string, code: string, opts: { ref?: stri
         ...(bonusKobo > 0 ? { signupBonusKobo: bonusKobo } : {}),
         ...(referrer ? { referredBy: referrer._id } : {}),
         ...(welcomeKobo > 0 ? { referralWelcomeKobo: welcomeKobo } : {}),
+        ...(lockedKobo > 0 ? { lockedBonusKobo: lockedKobo, lockedBonusTargetKobo: targetKobo, lockedBonusBasis: referral.unlockBasis } : {}),
       },
       ...(adminEmails().includes(email) ? { $set: { role: "admin" } } : {}),
     },
@@ -84,7 +91,20 @@ export async function consumeOtp(email: string, code: string, opts: { ref?: stri
     else referralOutcome = referrer ? "applied" : "invalid";
   }
   let referralWelcomeKobo = 0;
+  let referralLockedBonus: { kobo: number; targetKobo: number; basis: string } | null = null;
   if (isNew && referrer) {
+    if (lockedKobo > 0) {
+      referralLockedBonus = { kobo: lockedKobo, targetKobo, basis: referral.unlockBasis };
+      // Shown in their history as pending until it unlocks (lib/referrals.ts checkLockedBonus).
+      await Transaction.create({
+        userId: user._id,
+        type: "bonus",
+        status: "pending",
+        amount: lockedKobo,
+        reference: `REFLOCK-${user._id}`,
+        description: `Referral bonus (locked until you ${referral.unlockBasis === "spend" ? "spend" : "deposit"} ₦${(targetKobo / 100).toLocaleString("en-NG")})`,
+      }).catch((err) => console.error("[otp] could not record locked referral bonus", err));
+    }
     if (welcomeKobo > 0) {
       referralWelcomeKobo = welcomeKobo;
       await Transaction.create({
@@ -98,5 +118,5 @@ export async function consumeOtp(email: string, code: string, opts: { ref?: stri
     }
     await rewardReferrer(user._id, "signup"); // pays only if "signup" is the admin's trigger; never throws
   }
-  return { user, signupBonusKobo, referralWelcomeKobo, referralOutcome } as const;
+  return { user, signupBonusKobo, referralWelcomeKobo, referralLockedBonus, referralOutcome } as const;
 }

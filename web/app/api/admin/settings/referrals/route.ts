@@ -2,7 +2,7 @@ import { z } from "zod";
 import { jsonError } from "@/lib/api";
 import { logAudit } from "@/lib/audit";
 import { handleAuthError, requireAdmin } from "@/lib/current-user";
-import { COMMISSION_BASES, REFERRAL_TRIGGERS, getReferralSettings, setReferralSettings } from "@/lib/settings";
+import { COMMISSION_BASES, REFERRAL_TRIGGERS, UNLOCK_BASES, getReferralSettings, setReferralSettings } from "@/lib/settings";
 
 /** Referral programme: on/off, when the referrer is paid, and the amounts. */
 export async function GET() {
@@ -26,6 +26,9 @@ const schema = z.object({
   commissionCapNaira: z.number().min(0).max(10_000_000, "At most ₦10,000,000"),
   firstTopupBonusPercent: z.number().min(0).max(100, "The first top-up bonus is at most 100%"),
   firstTopupBonusCapNaira: z.number().min(0).max(10_000_000, "At most ₦10,000,000"),
+  influencerBonusNaira: z.number().min(0).max(1_000_000, "The influencer bonus is at most ₦1,000,000"),
+  influencerUnlockNaira: z.number().min(0).max(100_000_000, "The unlock target is at most ₦100,000,000"),
+  unlockBasis: z.enum(UNLOCK_BASES),
 });
 
 export async function PATCH(request: Request) {

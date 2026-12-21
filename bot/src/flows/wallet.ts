@@ -1,5 +1,5 @@
 import { Composer, InlineKeyboard, type Context } from "grammy";
-import { ApiError, api, type Me } from "../api.js";
+import { ApiError, api, lockedBonusLine, type Me } from "../api.js";
 import { askEmail } from "../common.js";
 import { resetStep, stateOf } from "../session.js";
 import { esc, grid, menuButton, naira, show } from "../ui.js";
@@ -17,7 +17,7 @@ wallet.callbackQuery("w:home", async (ctx) => {
   if (!user) return askEmail(ctx);
   await show(
     ctx,
-    `💰 <b>Wallet</b>\n\nBalance: <b>${naira(user.balance)}</b>`,
+    `💰 <b>Wallet</b>\n\nBalance: <b>${naira(user.balance)}</b>${user.lockedBonus ? `\n${esc(lockedBonusLine(user.lockedBonus, naira))}` : ""}`,
     new InlineKeyboard().text("➕ Top up", "w:topup").text("🧾 Transactions", "w:tx").row().text("🏠 Menu", "menu"),
   );
 });

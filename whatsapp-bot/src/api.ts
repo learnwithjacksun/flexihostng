@@ -62,7 +62,14 @@ export type Support = {
   bots: { telegram: string | null; whatsapp: string | null };
 };
 
-export type Me = { user: { email: string; phone: string | null; balance: number } | null };
+/** A bonus from an influencer's code, usable once the target has been spent or deposited (kobo). */
+export type LockedBonus = { kobo: number; targetKobo: number; progressKobo?: number; basis: string };
+
+export type Me = { user: { email: string; phone: string | null; balance: number; lockedBonus?: LockedBonus | null } | null };
+
+/** "🔒 Locked bonus ₦1,000: ₦3,500 of ₦10,000 spent". */
+export const lockedBonusLine = (b: LockedBonus, naira: (kobo: number) => string) =>
+  `🔒 Locked bonus ${naira(b.kobo)}: ${naira(b.progressKobo ?? 0)} of ${naira(b.targetKobo)} ${b.basis === "spend" ? "spent" : "deposited"}`;
 
 export type Order = {
   id: string;

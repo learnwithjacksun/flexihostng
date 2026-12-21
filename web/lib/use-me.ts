@@ -7,6 +7,8 @@ export type Me = {
   phone: string | null;
   balance: number; // kobo
   role: "user" | "admin";
+  /** A bonus from an influencer's code, usable once they've spent or deposited the target (kobo). */
+  lockedBonus?: { kobo: number; targetKobo: number; progressKobo: number; basis: "spend" | "topup" } | null;
 };
 
 export function useMe() {

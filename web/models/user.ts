@@ -23,6 +23,14 @@ const userSchema = new mongoose.Schema(
     // Partner (influencer) rates for people this user invites. Unset = the default in Admin → Settings.
     partnerCommissionPercent: { type: Number, min: 0, max: 50 },
     partnerTopupBonusPercent: { type: Number, min: 0, max: 100 },
+    partner: { type: Boolean, index: true }, // an influencer: people who use their code get the locked bonus
+    partnerLockedBonusNaira: { type: Number, min: 0 }, // their own locked bonus amount; unset = the default
+    partnerUnlockTargetNaira: { type: Number, min: 0 }, // their own unlock target; unset = the default
+    // Locked bonus from an influencer's code, recorded at sign-up (lib/referrals.ts checkLockedBonus).
+    lockedBonusKobo: { type: Number, min: 0 },
+    lockedBonusTargetKobo: { type: Number, min: 0 },
+    lockedBonusBasis: { type: String, enum: ["spend", "topup"] },
+    lockedBonusUnlockedAt: { type: Date },
   },
   { timestamps: true },
 );

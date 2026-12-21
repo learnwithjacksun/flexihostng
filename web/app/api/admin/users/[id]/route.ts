@@ -6,6 +6,7 @@ import { connectDB } from "@/lib/mongodb";
 import { ApiKey } from "@/models/api-key";
 import { Order } from "@/models/order";
 import { Transaction } from "@/models/transaction";
+import { getLockedBonus } from "@/lib/referrals";
 import { User } from "@/models/user";
 import { WebhookEndpoint } from "@/models/webhook-endpoint";
 
@@ -35,10 +36,14 @@ export async function GET(_req: Request, { params }: Ctx) {
       user.referredBy ? User.findById(user.referredBy, { email: 1 }).lean() : null,
       User.countDocuments({ referredBy: user._id }),
     ]);
-    const commission = await Transaction.aggregate<{ total: number }>([
-      { $match: { userId: user._id, type: "referral", reference: /^COM-/ } },
-      { $group: { _id: null, total: { $sum: "$amount" } } },
+    const [commission, unlocked] = await Promise.all([
+      Transaction.aggregate<{ total: number }>([
+        { $match: { userId: user._id, type: "referral", reference: /^COM-/ } },
+        { $group: { _id: null, total: { $sum: "$amount" } } },
+      ]),
+      User.countDocuments({ referredBy: user._id, lockedBonusUnlockedAt: { $exists: true } }),
     ]);
+    const lockedBonus = await getLockedBonus(user);
 
     return Response.json({
       user: {
@@ -56,9 +61,15 @@ export async function GET(_req: Request, { params }: Ctx) {
         rewardKobo: user.referralRewardedAt ? (user.referralRewardKobo ?? 0) : null,
         invited,
         // Partner (influencer) rates for people this user invites; null = the defaults.
+        partner: !!user.partner,
         partnerCommissionPercent: user.partnerCommissionPercent ?? null,
         partnerTopupBonusPercent: user.partnerTopupBonusPercent ?? null,
+        partnerLockedBonusNaira: user.partnerLockedBonusNaira ?? null,
+        partnerUnlockTargetNaira: user.partnerUnlockTargetNaira ?? null,
         commissionEarnedKobo: commission[0]?.total ?? 0,
+        bonusesUnlocked: unlocked,
+        // This user's own locked bonus (they signed up with an influencer's code), if still locked.
+        lockedBonus,
       },
       api: {
         enabled: user.apiEnabled !== false,
@@ -86,6 +97,9 @@ const patchBody = z.object({
   // null clears the partner rate, so the default applies again.
   partnerCommissionPercent: z.number().min(0).max(50).nullable().optional(),
   partnerTopupBonusPercent: z.number().min(0).max(100).nullable().optional(),
+  partner: z.boolean().optional(),
+  partnerLockedBonusNaira: z.number().min(0).max(1_000_000).nullable().optional(),
+  partnerUnlockTargetNaira: z.number().min(0).max(100_000_000).nullable().optional(),
 });
 
 export async function PATCH(request: Request, { params }: Ctx) {
@@ -101,10 +115,15 @@ export async function PATCH(request: Request, { params }: Ctx) {
       return jsonError("You can't demote or suspend your own account");
     }
 
-    const { partnerCommissionPercent, partnerTopupBonusPercent, ...rest } = parsed.data;
+    const { partnerCommissionPercent, partnerTopupBonusPercent, partnerLockedBonusNaira, partnerUnlockTargetNaira, ...rest } = parsed.data;
     const $set: Record<string, unknown> = { ...rest };
     const $unset: Record<string, 1> = {};
-    for (const [k, v] of [["partnerCommissionPercent", partnerCommissionPercent], ["partnerTopupBonusPercent", partnerTopupBonusPercent]] as const) {
+    for (const [k, v] of [
+      ["partnerCommissionPercent", partnerCommissionPercent],
+      ["partnerTopupBonusPercent", partnerTopupBonusPercent],
+      ["partnerLockedBonusNaira", partnerLockedBonusNaira],
+      ["partnerUnlockTargetNaira", partnerUnlockTargetNaira],
+    ] as const) {
       if (v === null) $unset[k] = 1;
       else if (v !== undefined) $set[k] = v;
     }
@@ -115,8 +134,10 @@ export async function PATCH(request: Request, { params }: Ctx) {
     if (parsed.data.suspended !== undefined) {
       await logAudit(admin.email, parsed.data.suspended ? "user.suspend" : "user.unsuspend", user.email);
     }
-    if (partnerCommissionPercent !== undefined || partnerTopupBonusPercent !== undefined) {
-      await logAudit(admin.email, "user.partner_rates", user.email, { partnerCommissionPercent, partnerTopupBonusPercent });
+    const rates = { partnerCommissionPercent, partnerTopupBonusPercent, partnerLockedBonusNaira, partnerUnlockTargetNaira };
+    if (Object.values(rates).some((v) => v !== undefined)) await logAudit(admin.email, "user.partner_rates", user.email, rates);
+    if (parsed.data.partner !== undefined) {
+      await logAudit(admin.email, parsed.data.partner ? "user.influencer_on" : "user.influencer_off", user.email);
     }
     if (parsed.data.apiEnabled !== undefined) {
       await logAudit(admin.email, parsed.data.apiEnabled ? "user.api_on" : "user.api_off", user.email);

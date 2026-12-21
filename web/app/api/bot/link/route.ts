@@ -34,6 +34,7 @@ export async function POST(request: Request) {
       email: result.user.email,
       signupBonusKobo: result.signupBonusKobo,
       referralWelcomeKobo: result.referralWelcomeKobo,
+      referralLockedBonus: result.referralLockedBonus,
       referral: result.referralOutcome,
     });
   } catch (err) {

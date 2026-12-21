@@ -1,5 +1,5 @@
 import { Composer, InlineKeyboard, type Context } from "grammy";
-import { api } from "../api.js";
+import { api, type LockedBonus } from "../api.js";
 import { askEmail, showMenu } from "../common.js";
 import { forget, resetStep, stateOf } from "../session.js";
 import { esc, naira, show } from "../ui.js";
@@ -65,7 +65,7 @@ export async function onCode(ctx: Context, text: string) {
     await ctx.reply("Send the 5-digit code from your email, or /cancel.");
     return;
   }
-  const linked = await api<{ signupBonusKobo?: number; referralWelcomeKobo?: number; referral?: string | null }>("/api/bot/link", {
+  const linked = await api<{ signupBonusKobo?: number; referralWelcomeKobo?: number; referralLockedBonus?: LockedBonus | null; referral?: string | null }>("/api/bot/link", {
     body: { email: s.email, code: text, telegramId: String(ctx.from!.id), ...(s.ref ? { ref: s.ref } : {}) },
   });
   s.email = undefined;
@@ -73,6 +73,13 @@ export async function onCode(ctx: Context, text: string) {
   await ctx.reply("✅ Signed in.");
   const bonus = (linked.signupBonusKobo ?? 0) + (linked.referralWelcomeKobo ?? 0);
   if (bonus) await ctx.reply(`🎉 Welcome! You got <b>${naira(bonus)}</b> in bonuses in your wallet.`, { parse_mode: "HTML" });
+  const locked = linked.referralLockedBonus;
+  if (locked) {
+    await ctx.reply(
+      `🔒 <b>${naira(locked.kobo)}</b> bonus waiting for you. It unlocks once you ${locked.basis === "spend" ? "spend" : "deposit"} ${naira(locked.targetKobo)}. Check progress in 💰 Wallet.`,
+      { parse_mode: "HTML" },
+    );
+  }
   if (linked.referral === "existing_account") await ctx.reply("ℹ️ Referral codes only apply to new accounts.");
   else if (linked.referral === "invalid") await ctx.reply("ℹ️ That referral code wasn't found, but your account is ready.");
   await showMenu(ctx);

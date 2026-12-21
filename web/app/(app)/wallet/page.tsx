@@ -15,6 +15,37 @@ type GatewaysResponse = { gateways: GatewayInfo[]; min: number; max: number };
 
 const presets = [1000, 2000, 5000, 10000];
 
+/** A bonus from an influencer's code that unlocks once enough has been spent or deposited. */
+function LockedBonus({ bonus }: { bonus: NonNullable<Me["lockedBonus"]> }) {
+  const verb = bonus.basis === "spend" ? "spend" : "deposit";
+  const ratio = bonus.targetKobo > 0 ? Math.min(1, bonus.progressKobo / bonus.targetKobo) : 1;
+  const left = Math.max(0, bonus.targetKobo - bonus.progressKobo);
+  return (
+    <div className="mt-5 rounded-2xl border border-dashed border-brand/40 bg-brand/5 p-4">
+      <p className="text-sm font-semibold">
+        🔒 {formatNaira(bonus.kobo)} bonus waiting
+      </p>
+      <p className="mt-0.5 text-xs text-muted">
+        Unlocks once you {verb} {formatNaira(bonus.targetKobo)}. {left > 0 && `${formatNaira(left)} to go.`}
+        {bonus.basis === "spend" && " Completed orders count; refunded ones don't."}
+      </p>
+      <div
+        className="mt-3 h-2 overflow-hidden rounded-full bg-border"
+        role="progressbar"
+        aria-label="Progress to unlock your bonus"
+        aria-valuemin={0}
+        aria-valuemax={bonus.targetKobo}
+        aria-valuenow={bonus.progressKobo}
+      >
+        <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${Math.round(ratio * 100)}%` }} />
+      </div>
+      <p className="mt-1.5 text-right text-xs text-muted">
+        {formatNaira(bonus.progressKobo)} of {formatNaira(bonus.targetKobo)}
+      </p>
+    </div>
+  );
+}
+
 /** Handles the redirect back from a payment gateway: verifies the reference once. */
 function ReturnHandler() {
   const params = useSearchParams();
@@ -106,6 +137,7 @@ function WalletView({ me }: { me: Me }) {
       <div className="mt-6 rounded-3xl border border-border bg-surface p-6">
         <p className="text-sm text-muted">Current balance</p>
         <p className="mt-1 text-3xl font-bold">{formatNaira(me.balance)}</p>
+        {me.lockedBonus && <LockedBonus bonus={me.lockedBonus} />}
       </div>
 
       <div className="mt-8">

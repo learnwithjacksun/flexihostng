@@ -10,6 +10,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import OtpInput from "@/components/ui/otp-input";
 import { useAuthStore } from "@/lib/auth-store";
+import { formatNaira } from "@/lib/money";
 import { clearRefCode, cleanRefCode, readRefCode } from "@/lib/referral-code";
 import { emailSchema, phoneSchema, type EmailInput, type PhoneInput } from "@/lib/validation";
 
@@ -214,6 +215,7 @@ function OtpStep({ email }: { email: string }) {
       needsPhone?: boolean;
       signupBonusKobo?: number;
       referralWelcomeKobo?: number;
+      referralLockedBonus?: { kobo: number; targetKobo: number; basis: string } | null;
       referral?: "applied" | "existing_account" | "invalid" | "disabled" | null;
     }) => {
       queryClient.invalidateQueries({ queryKey: ["me"] });
@@ -223,6 +225,13 @@ function OtpStep({ email }: { email: string }) {
       else toast.success("Signed in");
       if (data.referral === "existing_account") toast.info("Referral codes only apply to new accounts.");
       else if (data.referral === "invalid") toast.info("That referral code wasn't found, but your account is ready.");
+      const locked = data.referralLockedBonus;
+      if (locked) {
+        toast.success(`🔒 ${formatNaira(locked.kobo)} bonus waiting for you`, {
+          description: `It unlocks once you ${locked.basis === "spend" ? "spend" : "deposit"} ${formatNaira(locked.targetKobo)}. Track it on your Wallet page.`,
+          duration: 10_000,
+        });
+      }
       if (data.needsPhone) goToPhone();
       else finish();
     },

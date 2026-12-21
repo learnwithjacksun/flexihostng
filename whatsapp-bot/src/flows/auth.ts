@@ -1,4 +1,4 @@
-import { api } from "../api.js";
+import { api, type LockedBonus } from "../api.js";
 import { askEmail, showMenu } from "../common.js";
 import { bold, naira } from "../format.js";
 import { choices, say, send } from "../router.js";
@@ -48,7 +48,7 @@ async function onCode(chat: string, text: string) {
     return;
   }
   if (!s.email) return askEmail(chat);
-  const linked = await api<{ signupBonusKobo?: number; referralWelcomeKobo?: number; referral?: string | null }>("/api/bot/link", {
+  const linked = await api<{ signupBonusKobo?: number; referralWelcomeKobo?: number; referralLockedBonus?: LockedBonus | null; referral?: string | null }>("/api/bot/link", {
     body: { email: s.email, code: text, whatsappId: chat, ...(s.ref ? { ref: s.ref } : {}) },
   });
   s.email = undefined;
@@ -56,6 +56,13 @@ async function onCode(chat: string, text: string) {
   await send(chat, "✅ Signed in. For your safety, delete the message with your code.");
   const bonus = (linked.signupBonusKobo ?? 0) + (linked.referralWelcomeKobo ?? 0);
   if (bonus) await send(chat, `🎉 Welcome! You got *${naira(bonus)}* in bonuses in your wallet.`);
+  const locked = linked.referralLockedBonus;
+  if (locked) {
+    await send(
+      chat,
+      `🔒 *${naira(locked.kobo)}* bonus waiting for you. It unlocks once you ${locked.basis === "spend" ? "spend" : "deposit"} ${naira(locked.targetKobo)}. Check progress in *Wallet*.`,
+    );
+  }
   if (linked.referral === "existing_account") await send(chat, "ℹ️ Referral codes only apply to new accounts.");
   else if (linked.referral === "invalid") await send(chat, "ℹ️ That referral code wasn't found, but your account is ready.");
   await showMenu(chat);

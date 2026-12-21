@@ -6,10 +6,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
-import { Badge, Card, inputCls, smallBtn, when } from "@/components/admin/ui";
+import { Badge, Card, smallBtn, when } from "@/components/admin/ui";
 import { DataTable, FilterBar, toQuery } from "@/components/admin/data-table";
 import OrdersTable from "@/components/admin/orders-tab";
 import CopyButton from "@/components/ui/copy-button";
+import { Toggle } from "@/components/ui/filters";
 import { api } from "@/lib/api-client";
 import { formatNaira } from "@/lib/money";
 import { useMe } from "@/lib/use-me";
@@ -22,9 +23,14 @@ type Detail = {
     referredBy: { id: string; email: string } | null;
     rewardKobo: number | null;
     invited: number;
+    partner: boolean;
     partnerCommissionPercent: number | null;
     partnerTopupBonusPercent: number | null;
+    partnerLockedBonusNaira: number | null;
+    partnerUnlockTargetNaira: number | null;
     commissionEarnedKobo: number;
+    bonusesUnlocked: number;
+    lockedBonus: { kobo: number; targetKobo: number; progressKobo: number; basis: "spend" | "topup" } | null;
   };
   stats: { totalTopups: number; topupCount: number; totalSpent: number; orderCount: number };
   api: {
@@ -255,59 +261,123 @@ function UserTransactions({ userId }: { userId: string }) {
   );
 }
 
+type ReferralDefaults = { commissionPercent: number; firstTopupBonusPercent: number; influencerBonusNaira: number; influencerUnlockNaira: number; unlockBasis: "spend" | "topup" };
+
 /**
- * Partner (influencer) rates: what this user earns from the people they invite, and what those people get on their
- * first top-up. Empty uses the default from Admin → Settings → Bonuses & referrals.
+ * Influencer: people who sign up with this user's code get the locked bonus. Their own amounts override the
+ * defaults from Settings → Bonuses & referrals; an empty field uses the default (shown as the placeholder).
  */
-function PartnerPanel({ userId, referral, onDone }: { userId: string; referral: NonNullable<Detail["referral"]>; onDone: () => void }) {
+function InfluencerPanel({ userId, referral, onDone }: { userId: string; referral: NonNullable<Detail["referral"]>; onDone: () => void }) {
+  const { data: d } = useQuery({ queryKey: ["admin-referrals"], queryFn: () => api<ReferralDefaults>("/api/admin/settings/referrals") });
   const show = (v: number | null) => (v === null ? "" : String(v));
-  const [commission, setCommission] = useState(show(referral.partnerCommissionPercent));
-  const [bonus, setBonus] = useState(show(referral.partnerTopupBonusPercent));
-  const ok = (v: string, max: number) => v === "" || (/^\d+(\.\d{1,2})?$/.test(v) && Number(v) <= max);
-  const valid = ok(commission, 50) && ok(bonus, 100);
-  const changed = commission !== show(referral.partnerCommissionPercent) || bonus !== show(referral.partnerTopupBonusPercent);
-  const save = useMutation({
-    mutationFn: () =>
-      api(
-        `/api/admin/users/${userId}`,
-        {
-          partnerCommissionPercent: commission === "" ? null : Number(commission),
-          partnerTopupBonusPercent: bonus === "" ? null : Number(bonus),
-        },
-        "PATCH",
-      ),
+  const initial = {
+    commission: show(referral.partnerCommissionPercent),
+    bonus: show(referral.partnerLockedBonusNaira),
+    target: show(referral.partnerUnlockTargetNaira),
+    topup: show(referral.partnerTopupBonusPercent),
+  };
+  const [v, setV] = useState(initial);
+  const field = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setV((x) => ({ ...x, [k]: e.target.value.replace(k === "commission" || k === "topup" ? /[^\d.]/g : /\D/g, "") }));
+  const pctOk = (s: string, max: number) => s === "" || (/^\d+(\.\d{1,2})?$/.test(s) && Number(s) <= max);
+  const valid = pctOk(v.commission, 50) && pctOk(v.topup, 100) && Number(v.bonus || 0) <= 1_000_000 && Number(v.target || 0) <= 100_000_000;
+  const changed = JSON.stringify(v) !== JSON.stringify(initial);
+  const nul = (s: string) => (s === "" ? null : Number(s));
+
+  const patch = useMutation({
+    mutationFn: (body: Record<string, unknown>) => api(`/api/admin/users/${userId}`, body, "PATCH"),
     onSuccess: () => {
-      toast.success("Partner rates saved");
+      toast.success("Saved");
       onDone();
     },
     onError: (e: Error) => toast.error(e.message),
   });
-  const isPartner = referral.partnerCommissionPercent !== null || referral.partnerTopupBonusPercent !== null;
-  const decimal = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => set(e.target.value.replace(/[^\d.]/g, ""));
+  const saveRates = () =>
+    patch.mutate({
+      partnerCommissionPercent: nul(v.commission),
+      partnerLockedBonusNaira: nul(v.bonus),
+      partnerUnlockTargetNaira: nul(v.target),
+      partnerTopupBonusPercent: nul(v.topup),
+    });
+
+  const input = (k: keyof typeof v, label: string, unit: "₦" | "%", placeholder: string | undefined) => (
+    <div>
+      <label htmlFor={`inf-${k}`} className="mb-1.5 block text-xs font-medium">{label}</label>
+      <div className="flex items-center rounded-full border border-border bg-surface text-sm focus-within:border-brand">
+        {unit === "₦" && <span className="select-none pl-4 text-muted">₦</span>}
+        <input
+          id={`inf-${k}`}
+          inputMode={unit === "%" ? "decimal" : "numeric"}
+          value={v[k]}
+          onChange={field(k)}
+          placeholder={placeholder ? `Default: ${placeholder}` : "Default"}
+          className={`min-w-0 flex-1 bg-transparent py-2 outline-none placeholder:text-muted/70 ${unit === "₦" ? "pl-1.5 pr-4" : "pl-4"}`}
+        />
+        {unit === "%" && <span className="select-none pr-4 text-muted">%</span>}
+      </div>
+    </div>
+  );
 
   return (
     <Card>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-lg font-bold">Partner rates</p>
-        {isPartner && <Badge tone="brand">Partner</Badge>}
+        <p className="text-lg font-bold">Influencer</p>
+        <Toggle
+          on={referral.partner}
+          onChange={(on) => patch.mutate({ partner: on })}
+          label={referral.partner ? "Yes" : "No"}
+        />
       </div>
       <p className="mt-1 text-xs text-muted">
-        For influencers and promoters. Leave a field empty to use the default from Settings. Commission earned so far:{" "}
-        <b className="text-foreground">{formatNaira(referral.commissionEarnedKobo)}</b>.
+        {referral.partner
+          ? "People who sign up with their code get the locked influencer bonus instead of the normal welcome bonus."
+          : "Turn on for influencers and promoters: people who use their code get a locked bonus. You can also give anyone a custom commission below."}
       </p>
-      <div className="mt-4 space-y-3">
-        <div>
-          <label htmlFor="partner-commission" className="mb-1.5 block text-xs font-medium">Their commission (%)</label>
-          <input id="partner-commission" inputMode="decimal" placeholder="Default" value={commission} onChange={decimal(setCommission)} className={`${inputCls} max-w-40`} />
+
+      {referral.code && (
+        <div className="mt-4 flex items-center justify-between gap-2 rounded-2xl bg-surface px-4 py-2.5">
+          <div>
+            <p className="text-xs text-muted">Their code</p>
+            <p className="font-mono text-base font-bold tracking-widest">{referral.code}</p>
+          </div>
+          <CopyButton text={referral.code} variant="icon" />
         </div>
-        <div>
-          <label htmlFor="partner-bonus" className="mb-1.5 block text-xs font-medium">First top-up bonus for people they invite (%)</label>
-          <input id="partner-bonus" inputMode="decimal" placeholder="Default" value={bonus} onChange={decimal(setBonus)} className={`${inputCls} max-w-40`} />
+      )}
+
+      <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+        {[
+          ["Invited", referral.invited.toLocaleString()],
+          ["Unlocked", referral.bonusesUnlocked.toLocaleString()],
+          ["Earned", formatNaira(referral.commissionEarnedKobo)],
+        ].map(([label, value]) => (
+          <div key={label} className="rounded-2xl border border-border p-2">
+            <p className="text-sm font-bold">{value}</p>
+            <p className="text-[11px] text-muted">{label}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-5 space-y-3">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted">Their own amounts</p>
+        {input("commission", "Their commission", "%", d ? `${d.commissionPercent}%` : undefined)}
+        {referral.partner && (
+          <div className="grid grid-cols-2 gap-3">
+            {input("bonus", "Bonus for people they invite", "₦", d ? formatNaira(d.influencerBonusNaira * 100) : undefined)}
+            {input("target", `Unlocks after (${d?.unlockBasis === "topup" ? "deposited" : "spent"})`, "₦", d ? formatNaira(d.influencerUnlockNaira * 100) : undefined)}
+          </div>
+        )}
+        {input("topup", "Extra on their invitees' first top-up", "%", d ? `${d.firstTopupBonusPercent}%` : undefined)}
+        {!valid && <p className="px-1 text-xs text-red-500">Commission up to 50%, top-up bonus up to 100% (2 decimals at most).</p>}
+        <div className="flex gap-2">
+          <button type="button" disabled={!valid || !changed || patch.isPending} onClick={saveRates} className={smallBtn}>
+            {patch.isPending ? "Saving…" : "Save amounts"}
+          </button>
+          {changed && (
+            <button type="button" onClick={() => setV(initial)} className="text-xs font-semibold text-muted hover:text-foreground">
+              Discard
+            </button>
+          )}
         </div>
-        {!valid && <p className="px-1 text-xs text-red-500">Commission up to 50%, bonus up to 100%, at most 2 decimals.</p>}
-        <button type="button" disabled={!valid || !changed || save.isPending} onClick={() => save.mutate()} className={smallBtn}>
-          {save.isPending ? "Saving…" : "Save partner rates"}
-        </button>
       </div>
     </Card>
   );
@@ -378,6 +448,12 @@ function UserDetails({ id }: { id: string }) {
               <span>·</span>
               Invited {data.referral.invited.toLocaleString()}
               {data.referral.code && <span>· code {data.referral.code}</span>}
+              {data.referral.lockedBonus && (
+                <span>
+                  · 🔒 {formatNaira(data.referral.lockedBonus.kobo)} bonus: {formatNaira(data.referral.lockedBonus.progressKobo)} of{" "}
+                  {formatNaira(data.referral.lockedBonus.targetKobo)} {data.referral.lockedBonus.basis === "spend" ? "spent" : "deposited"}
+                </span>
+              )}
             </p>
           )}
           <div className="mt-2 flex gap-2">
@@ -419,8 +495,8 @@ function UserDetails({ id }: { id: string }) {
           <BalancePanel user={u} onDone={refresh} />
           <ApiPanel user={u} api={data.api} onDone={refresh} />
           {data.referral && (
-            <PartnerPanel
-              key={`${data.referral.partnerCommissionPercent}-${data.referral.partnerTopupBonusPercent}`}
+            <InfluencerPanel
+              key={JSON.stringify(data.referral)}
               userId={u.id}
               referral={data.referral}
               onDone={refresh}

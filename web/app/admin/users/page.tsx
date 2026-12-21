@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Badge, PageHeader, when } from "@/components/admin/ui";
@@ -8,13 +8,18 @@ import { DataTable, FilterBar, toQuery, type Column } from "@/components/admin/d
 import { api } from "@/lib/api-client";
 import { formatNaira } from "@/lib/money";
 
-type U = { id: string; email: string; phone: string | null; balance: number; role: string; suspended: boolean; createdAt: string };
+type U = { id: string; email: string; phone: string | null; balance: number; role: string; suspended: boolean; partner: boolean; createdAt: string };
 type Resp = { items: U[]; total: number; totalPages: number; pageSize: number };
 
 export default function AdminUsers() {
   const router = useRouter();
-  const [f, setF] = useState<Record<string, string>>({ search: "", role: "", status: "", sort: "" });
+  const [f, setF] = useState<Record<string, string>>({ search: "", role: "", status: "", partner: "", sort: "" });
   const [page, setPage] = useState(1);
+  // Settings → "Manage influencers" links here with ?partner=true.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (new URLSearchParams(window.location.search).get("partner") === "true") setF((x) => ({ ...x, partner: "true" }));
+  }, []);
   const set = (k: string, v: string) => {
     setF((x) => ({ ...x, [k]: v }));
     setPage(1);
@@ -32,7 +37,10 @@ export default function AdminUsers() {
       header: "User",
       cell: (u) => (
         <div className="min-w-0">
-          <p className="max-w-64 truncate font-medium">{u.email}</p>
+          <p className="flex max-w-64 items-center gap-1.5 font-medium">
+            <span className="truncate">{u.email}</span>
+            {u.partner && <Badge tone="brand">Influencer</Badge>}
+          </p>
           <p className="text-xs text-muted">{u.phone ?? "No phone"}</p>
         </div>
       ),
@@ -53,6 +61,7 @@ export default function AdminUsers() {
         filters={[
           { key: "role", type: "select", label: "All roles", options: [{ value: "admin", label: "Admins" }, { value: "user", label: "Users" }] },
           { key: "status", type: "select", label: "All statuses", options: [{ value: "active", label: "Active" }, { value: "suspended", label: "Suspended" }] },
+          { key: "partner", type: "select", label: "Everyone", options: [{ value: "true", label: "Influencers" }] },
           {
             key: "sort",
             type: "select",

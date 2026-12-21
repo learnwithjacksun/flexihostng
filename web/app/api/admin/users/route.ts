@@ -17,6 +17,7 @@ export async function GET(request: Request) {
     if (sp.get("role")) filter.role = sp.get("role");
     if (sp.get("status") === "suspended") filter.suspended = true;
     if (sp.get("status") === "active") filter.suspended = { $ne: true };
+    if (sp.get("partner") === "true") filter.partner = true;
     const sort: Record<string, 1 | -1> =
       sp.get("sort") === "balance" ? { balance: -1 } : sp.get("sort") === "oldest" ? { createdAt: 1 } : { createdAt: -1 };
 
@@ -32,6 +33,7 @@ export async function GET(request: Request) {
         balance: u.balance ?? 0,
         role: u.role ?? "user",
         suspended: !!u.suspended,
+        partner: !!u.partner,
         createdAt: u.createdAt,
       })),
       page,

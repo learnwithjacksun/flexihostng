@@ -1,7 +1,8 @@
 import { randomInt } from "node:crypto";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/mongodb";
-import { getReferralSettings, type ReferralSettings, type ReferralTrigger } from "@/lib/settings";
+import { pct, percentOf, ratesFor, unlockProgress } from "@/lib/referral-rules";
+import { getReferralSettings, type ReferralSettings, type ReferralTrigger, type UnlockBasis } from "@/lib/settings";
 import { Order } from "@/models/order";
 import { Transaction } from "@/models/transaction";
 import { User } from "@/models/user";
@@ -13,7 +14,9 @@ import { User } from "@/models/user";
  * - a suspended referrer earns nothing,
  * - each referred user pays the fixed reward at most once (claim + credit in one DB transaction, unique REF-<id> reference),
  * - % commission is paid at most once per top-up or order (unique COM-T-/COM-O-<reference>), within the admin's days and cap,
- * - the invited person's % bonus is paid at most once, on their first top-up (claim + unique REFTOPUP-<id>).
+ * - "first deposit" commission is paid once per invited person, on their first successful top-up (unique COM-F-<id>),
+ * - the invited person's % bonus is paid at most once, on their first top-up (claim + unique REFTOPUP-<id>),
+ * - an influencer code's locked bonus is released once, when its target is reached (claim + REFLOCK-<id>).
  */
 
 /** No 0/O, 1/I/L: easy to read out and type. */
@@ -47,63 +50,7 @@ export function shouldPay(s: ReferralSettings, event: ReferralTrigger, topupKobo
   return true;
 }
 
-const naira = (n: number) => `₦${n.toLocaleString("en-NG", { maximumFractionDigits: 2 })}`;
-const pct = (n: number) => `${n.toLocaleString("en-NG", { maximumFractionDigits: 2 })}%`;
-
-/** A referrer's partner (influencer) rates, set on their admin page. Unset = the defaults. */
-export type PartnerRates = { partnerCommissionPercent?: number | null; partnerTopupBonusPercent?: number | null };
-
-/** The % rates that apply to people this referrer invites. */
-export function ratesFor(s: ReferralSettings, referrer?: PartnerRates | null) {
-  const pick = (v: number | null | undefined, d: number) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : d);
-  return {
-    commissionPercent: pick(referrer?.partnerCommissionPercent, s.commissionPercent),
-    topupBonusPercent: pick(referrer?.partnerTopupBonusPercent, s.firstTopupBonusPercent),
-  };
-}
-
-/** `percent` of `kobo`, rounded down, and never more than `capKobo` when a cap is set (0 = none). */
-export function percentOf(kobo: number, percent: number, capKobo = 0) {
-  if (!(kobo > 0) || !(percent > 0)) return 0;
-  const v = Math.floor((kobo * percent) / 100);
-  return capKobo > 0 ? Math.min(v, capKobo) : v;
-}
-
-/** The rules in plain words, for the referrals page and the bots. Pass the referrer to show their partner rates. */
-export function describeRules(s: ReferralSettings, referrer?: PartnerRates | null) {
-  const r = ratesFor(s, referrer);
-  const when =
-    s.trigger === "signup"
-      ? "sign up"
-      : s.trigger === "topup"
-        ? s.minTopupNaira > 0
-          ? `top up ${naira(s.minTopupNaira)} or more`
-          : "make their first top-up"
-        : "make their first purchase";
-
-  const fixed = s.referrerBonusNaira > 0 ? `Earn ${naira(s.referrerBonusNaira)} for each person you invite, once they ${when}.` : "";
-  let commission = "";
-  if (r.commissionPercent > 0) {
-    const what = s.commissionBasis === "topup" ? "every top-up they make" : "everything they buy";
-    const limits = [
-      s.commissionDays > 0 ? `for their first ${s.commissionDays} days` : "",
-      s.commissionCapNaira > 0 ? `up to ${naira(s.commissionCapNaira)} per person` : "",
-    ].filter(Boolean);
-    commission = `${fixed ? "Plus" : "Earn"} ${pct(r.commissionPercent)} of ${what}${limits.length ? `, ${limits.join(", ")}` : ""}.`;
-  }
-
-  const gifts = [
-    s.refereeBonusNaira > 0 ? `an extra ${naira(s.refereeBonusNaira)} welcome bonus` : "",
-    r.topupBonusPercent > 0
-      ? `${pct(r.topupBonusPercent)} extra on their first top-up${s.firstTopupBonusCapNaira > 0 ? ` (up to ${naira(s.firstTopupBonusCapNaira)})` : ""}`
-      : "",
-  ].filter(Boolean);
-
-  return {
-    referrer: [fixed, commission].filter(Boolean).join(" ") || "Share your code with friends so they can sign up.",
-    referee: gifts.length ? `People who sign up with your code get ${gifts.join(" and ")}.` : null,
-  };
-}
+export { describeRules, percentOf, ratesFor, type PartnerRates } from "@/lib/referral-rules";
 
 /** The user's code, created (and stored) the first time it's needed. */
 export async function ensureReferralCode(userId: mongoose.Types.ObjectId | string): Promise<string> {
@@ -128,7 +75,10 @@ export async function resolveReferrer(ref: unknown) {
   const code = normalizeReferralCode(ref);
   if (!code) return null;
   await connectDB();
-  const referrer = await User.findOne({ referralCode: code }, { _id: 1, suspended: 1 }).lean();
+  const referrer = await User.findOne(
+    { referralCode: code },
+    { _id: 1, suspended: 1, partner: 1, partnerCommissionPercent: 1, partnerTopupBonusPercent: 1, partnerLockedBonusNaira: 1, partnerUnlockTargetNaira: 1 },
+  ).lean();
   return referrer && !referrer.suspended ? referrer : null;
 }
 
@@ -218,8 +168,14 @@ export async function payCommission(
         paid = 0;
         const referee = await User.findById(refereeId, { email: 1, referredBy: 1, createdAt: 1, referralCommissionKobo: 1 }, { session });
         if (!referee?.referredBy) return;
-        const joined = (referee as unknown as { createdAt?: Date }).createdAt;
-        if (s.commissionDays > 0 && (!joined || Date.now() > joined.getTime() + s.commissionDays * DAY)) return;
+        if (basis === "first_topup") {
+          // Only their very first successful top-up (the one just credited) counts.
+          const topups = await Transaction.countDocuments({ userId: referee._id, type: "topup", status: "success" }, { session });
+          if (topups !== 1) return;
+        } else {
+          const joined = (referee as unknown as { createdAt?: Date }).createdAt;
+          if (s.commissionDays > 0 && (!joined || Date.now() > joined.getTime() + s.commissionDays * DAY)) return;
+        }
         const referrer = await User.findById(referee.referredBy, { suspended: 1, partnerCommissionPercent: 1 }, { session });
         if (!referrer || referrer.suspended) return;
 
@@ -236,8 +192,11 @@ export async function payCommission(
               type: "referral",
               status: "success",
               amount: kobo,
-              reference: `COM-${basis === "topup" ? "T" : "O"}-${sourceRef}`,
-              description: `Referral commission: ${pct(commissionPercent)} of ${maskEmail(referee.email)}'s ${basis === "topup" ? "top-up" : "order"}`,
+              // First deposit: one per invited person. Otherwise one per top-up or order.
+              reference: basis === "first_topup" ? `COM-F-${referee._id}` : `COM-${basis === "topup" ? "T" : "O"}-${sourceRef}`,
+              description: `Referral commission: ${pct(commissionPercent)} of ${maskEmail(referee.email)}'s ${
+                basis === "first_topup" ? "first deposit" : basis === "topup" ? "top-up" : "order"
+              }`,
               meta: { refereeId: String(referee._id), basis, sourceRef, percent: commissionPercent, baseKobo: amountKobo },
             },
           ],
@@ -315,7 +274,10 @@ export async function payFirstTopupBonus(refereeId: mongoose.Types.ObjectId | st
 export async function afterTopup(userId: mongoose.Types.ObjectId | string, topupKobo: number, reference: string) {
   await rewardReferrer(userId, "topup", { topupKobo });
   await payFirstTopupBonus(userId, topupKobo);
+  // Only the admin's chosen basis pays; the other call returns straight away.
+  await payCommission(userId, "first_topup", topupKobo, reference);
   await payCommission(userId, "topup", topupKobo, reference);
+  await checkLockedBonus(userId);
 }
 
 /**
@@ -334,7 +296,87 @@ export async function afterOrderFinal(orderId: mongoose.Types.ObjectId | string)
       kept -= refund?.amount ?? 0;
     }
     if (kept > 0) await payCommission(order.userId, "purchase", kept, order.reference);
+    await checkLockedBonus(order.userId);
   } catch (err) {
     console.error("[referrals] order commission failed", err);
+  }
+}
+
+// ---- Influencer codes: the locked bonus ----
+
+type LockedFields = { _id: mongoose.Types.ObjectId; lockedBonusKobo?: number | null; lockedBonusTargetKobo?: number | null; lockedBonusBasis?: string | null };
+
+/**
+ * How much counts towards unlocking (kobo). Deposits: successful top-ups. Spending: completed orders minus
+ * their partial refunds, so an order that's still running, or refunded, never counts.
+ */
+export async function unlockDoneKobo(userId: mongoose.Types.ObjectId, basis: UnlockBasis): Promise<number> {
+  await connectDB();
+  if (basis === "topup") {
+    const [r] = await Transaction.aggregate<{ total: number }>([
+      { $match: { userId, type: "topup", status: "success" } },
+      { $group: { _id: null, total: { $sum: "$amount" } } },
+    ]);
+    return r?.total ?? 0;
+  }
+  const [r] = await Order.aggregate<{ total: number }>([
+    { $match: { userId, status: "completed" } },
+    { $addFields: { refundRef: { $concat: ["REF-", "$reference"] } } },
+    { $lookup: { from: Transaction.collection.name, localField: "refundRef", foreignField: "reference", as: "refunds", pipeline: [{ $match: { type: "refund" } }, { $project: { amount: 1 } }] } },
+    { $group: { _id: null, total: { $sum: { $subtract: ["$price", { $sum: "$refunds.amount" }] } } } },
+  ]);
+  return Math.max(0, r?.total ?? 0);
+}
+
+/** A user's locked bonus and their progress, or null if they have none (or it's already unlocked). */
+export async function getLockedBonus(user: LockedFields & { lockedBonusUnlockedAt?: Date | null }) {
+  const kobo = user.lockedBonusKobo ?? 0;
+  if (kobo <= 0 || user.lockedBonusUnlockedAt) return null;
+  const basis: UnlockBasis = user.lockedBonusBasis === "topup" ? "topup" : "spend";
+  const targetKobo = user.lockedBonusTargetKobo ?? 0;
+  const done = await unlockDoneKobo(user._id, basis).catch(() => 0);
+  return { kobo, targetKobo, progressKobo: unlockProgress(done, targetKobo).doneKobo, basis };
+}
+
+/** Release the locked bonus if its target has been reached. Once only; safe to call any time; never throws. */
+export async function checkLockedBonus(userId: mongoose.Types.ObjectId | string): Promise<boolean> {
+  try {
+    await connectDB();
+    const user = await User.findById(userId, { lockedBonusKobo: 1, lockedBonusTargetKobo: 1, lockedBonusBasis: 1, lockedBonusUnlockedAt: 1 }).lean();
+    if (!user || !(user.lockedBonusKobo && user.lockedBonusKobo > 0) || user.lockedBonusUnlockedAt) return false;
+    const basis: UnlockBasis = user.lockedBonusBasis === "topup" ? "topup" : "spend";
+    const done = await unlockDoneKobo(user._id, basis);
+    if (!unlockProgress(done, user.lockedBonusTargetKobo ?? 0).unlocked) return false;
+
+    const kobo = user.lockedBonusKobo;
+    const session = await mongoose.startSession();
+    let released = false;
+    try {
+      await session.withTransaction(async () => {
+        released = false;
+        // The claim: only one call can set unlockedAt, so the bonus is credited once.
+        const claimed = await User.findOneAndUpdate(
+          { _id: user._id, lockedBonusKobo: kobo, lockedBonusUnlockedAt: { $exists: false } },
+          { $set: { lockedBonusUnlockedAt: new Date() }, $inc: { balance: kobo } },
+          { session },
+        );
+        if (!claimed) return;
+        await Transaction.updateOne(
+          { reference: `REFLOCK-${user._id}` },
+          {
+            $set: { status: "success", amount: kobo, description: "Referral bonus unlocked" },
+            $setOnInsert: { userId: user._id, type: "bonus" },
+          },
+          { session, upsert: true },
+        );
+        released = true;
+      });
+    } finally {
+      await session.endSession();
+    }
+    return released;
+  } catch (err) {
+    console.error("[referrals] locked bonus check failed", err);
+    return false;
   }
 }

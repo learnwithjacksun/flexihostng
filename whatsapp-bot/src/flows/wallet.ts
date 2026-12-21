@@ -1,4 +1,4 @@
-import { ApiError, api, type Me } from "../api.js";
+import { ApiError, api, lockedBonusLine, type Me } from "../api.js";
 import { askEmail } from "../common.js";
 import { bold, italic, naira, plain } from "../format.js";
 import { choices, say, send } from "../router.js";
@@ -17,7 +17,8 @@ export async function home(chat: string) {
     ["➕ Top up", () => topUp(chat)],
     ["🧾 Transactions", () => transactions(chat)],
   ]);
-  await say(chat, `💰 *Wallet*\n\nBalance: ${bold(naira(user.balance))}\n\n${c.text}\n0. Menu`, { options: c.options });
+  const locked = user.lockedBonus ? `\n${plain(lockedBonusLine(user.lockedBonus, naira))}` : "";
+  await say(chat, `💰 *Wallet*\n\nBalance: ${bold(naira(user.balance))}${locked}\n\n${c.text}\n0. Menu`, { options: c.options });
 }
 
 async function transactions(chat: string) {
